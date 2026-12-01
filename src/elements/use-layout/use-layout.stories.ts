@@ -353,15 +353,15 @@ export const Wrap: Story = {
 };
 
 /**
- * An app frame, at a roomy density. The header is a topbar and the footer a status bar, separated from the body by the page's own `spacing` — there's no rule between them by default. `main` grows into the height the page is given and scrolls on its own, with no `fill` needed.
+ * An app frame, at a roomy density. The header is a topbar and the footer a status bar, separated from the body by the page's own `spacing` — there's no rule between them by default. `main` grows into the height the page is given. With `fill`, it scrolls on its own while the header and footer stay in view; without it, `main` never clips its content, for an app shell whose outer element does the scrolling.
  *
- * A `.page` spends its inset as `spacing` between regions, `gutter` beside them, and `paddingblock` at its own top and bottom, rather than `gap` and `padding`. That puts the room inside each region's own box, so a focus ring near the edge of the scrolling `main` renders instead of being clipped. Set any of the three to override its default.
+ * A `.page` spends its inset as `spacing` between regions, `gutter` beside them, and `paddingblock` at its own top and bottom, rather than `gap` and `padding`. That puts the room inside each region's own box, so a focus ring near the edge of a scrolling `main` renders instead of being clipped. Set any of the three to override its default.
  *
  * The footer splits by default, so status text sits opposite its actions. A footer that ends in a `type="submit"` button, or carries the `actions` class, is a row of actions instead and aligns to the end, the way a form's or dialog's own actions do. Wrap groups of items in `<section>`s to control the ends of any region: two or more `<section>` children switch it to `space-between`, which still wins over the end alignment.
  */
 export const Page: Story = {
   render: () => html`
-    <use-layout class="page" style="block-size: 14rem; max-inline-size: 28rem;">
+    <use-layout class="page" fill style="block-size: 14rem; max-inline-size: 28rem;">
       <header>
         <section>
           <hgroup><h4>Fieldbook</h4></hgroup>
@@ -388,7 +388,7 @@ export const Page: Story = {
  */
 export const DividedPage: Story = {
   render: () => html`
-    <use-layout class="page" divided style="block-size: 14rem; max-inline-size: 28rem;">
+    <use-layout class="page" fill divided style="block-size: 14rem; max-inline-size: 28rem;">
       <header>
         <section>
           <hgroup><h4>Fieldbook</h4></hgroup>

@@ -687,9 +687,9 @@ describe("use-layout", () => {
       expect(styleOf(body, "padding-left")).toBe("0px");
     });
 
-    it("grows and scrolls main while pinning the header and footer", async () => {
+    it("grows and scrolls main in a fill page while pinning the header and footer", async () => {
       render(html`
-        <use-layout class="page" style="height: 300px">
+        <use-layout class="page" fill style="height: 300px">
           <header id="header">header</header>
           <main id="main"><div style="height: 900px">tall</div></main>
           <footer id="footer">footer</footer>
@@ -702,6 +702,21 @@ describe("use-layout", () => {
       expect(styleOf(document.getElementById("header")!, "flex-shrink")).toBe("0");
       expect(styleOf(document.getElementById("footer")!, "flex-shrink")).toBe("0");
       expect(main.scrollHeight).toBeGreaterThan(main.clientHeight);
+    });
+
+    it("grows main without clipping it when the page isn't fill", async () => {
+      render(html`
+        <use-layout class="page" gutter="none">
+          <header>header</header>
+          <main id="main"><input class="w-full" /></main>
+        </use-layout>
+      `);
+      const main = document.getElementById("main")!;
+
+      expect(styleOf(main, "flex-grow")).toBe("1");
+      expect(styleOf(main, "padding-left")).toBe("0px");
+      expect(styleOf(main, "overflow-x")).toBe("visible");
+      expect(styleOf(main, "overflow-y")).toBe("visible");
     });
 
     it("doesn't pass its page defaults down to a nested use-layout", async () => {

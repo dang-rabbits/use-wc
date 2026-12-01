@@ -25,10 +25,11 @@ function readStringAttribute(value: string | null) {
  * typed properties.
  *
  * Add the `.page` class for an app frame: a topbar `header` and a `footer` laid out as rows of
- * their own, over a `main` that grows to fill the remaining space and scrolls on its own. A
+ * their own, over a `main` that grows to fill the remaining space. Add `fill` too and `main`
+ * scrolls on its own; without it, `main` never clips, and an outer element does the scrolling. A
  * `.page` defaults to `spacing` between its regions, `gutter` beside them, and `paddingblock` at
- * its own top and bottom, all at the page density, so a focus ring inside the scrolling `main`
- * has room to render. Set any of the three to override its default. Its footer splits status
+ * its own top and bottom, all at the page density, so a focus ring inside a scrolling `main` has
+ * room to render. Set any of the three to override its default. Its footer splits status
  * from actions by default; one that ends in a `type="submit"` button, or carries the `actions`
  * class, aligns to the end instead.
  *
@@ -92,8 +93,8 @@ function readStringAttribute(value: string | null) {
  * @attr inline - Renders as `inline-flex` rather than `flex`.
  * @attr fill - Grows this layout to fill the space its parent `use-layout` or `use-pattern` has
  *   left, scrolling its own overflow, and pins every sibling so it can't shrink. Read only on
- *   `use-layout` itself, so an `<svg fill="…">` child is never mistaken for one. A `.page`'s
- *   `main` fills the same way without it.
+ *   `use-layout` itself, so an `<svg fill="…">` child is never mistaken for one. On a `.page`,
+ *   it also makes `main` scroll its own overflow, so the header and footer stay in view.
  * @slot - The layout's content. Untouched otherwise — `use-layout` renders no shadow DOM and
  *   arranges its children with CSS alone.
  */
