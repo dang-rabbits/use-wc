@@ -458,13 +458,12 @@
   }
 
   /* ── .page ──────────────────────────────────────────────────────────────────────────────────
-     An app frame: a topbar and a footer over a body that fills and scrolls. It only supplies
-     defaults at the page density — `spacing` between regions, `gutter` beside them, and
-     `paddingblock` at its own top and bottom — underneath the attributes above, so any of them
-     set explicitly still wins. Spending the inset as `spacing`/`gutter` rather than `gap`/
-     `padding` puts it inside each region's own box, so a focus ring inside the scrolling `main`
-     has room to render instead of being clipped at its edge. `header`/`main`/`footer` are style
-     hooks, not required elements. */
+     An app frame: a topbar and a footer over a body that fills. It only supplies defaults at the
+     page density — `spacing` between regions, `gutter` beside them, and `paddingblock` at its own
+     top and bottom — underneath the attributes above, so any of them set explicitly still wins.
+     Spending the inset as `spacing`/`gutter` rather than `gap`/`padding` puts it inside each
+     region's own box, so a focus ring inside a scrolling `main` has room to render instead of
+     being clipped at its edge. `header`/`main`/`footer` are style hooks, not required elements. */
   use-layout.page {
     --usewc-local-layout-default-spacing: var(--usewc-layout-page-spacing);
     --usewc-local-layout-default-padding-block: var(--usewc-layout-page-padding-block);
@@ -472,12 +471,17 @@
     min-block-size: 0;
   }
 
-  /* `main` is the body: it grows into whatever height the page is given and scrolls on its own,
-     while the header and footer stay pinned at their own size. */
+  /* `main` is the body: it grows into whatever height the page is given, while the header and
+     footer stay pinned at their own size. It only scrolls on its own in a `fill` page; anywhere
+     else it never clips, so a page whose outer element does the scrolling can drop its `gutter`
+     without cutting off the focus rings at `main`'s edges. */
   use-layout.page > main {
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
+  }
+
+  use-layout.page[fill] > main {
     overflow: auto;
   }
 
