@@ -217,3 +217,223 @@ describe("control set", () => {
     expect(getComputedStyle(element("set")).boxShadow).toBe("rgb(255, 0, 0) 3px 3px 0px 0px");
   });
 });
+
+describe("segmented control set", () => {
+  const transparent = "rgba(0, 0, 0, 0)";
+
+  it("raises the checked radio's label as a thumb and moves it on click", async () => {
+    render(html`
+      <use-control-set class="segmented">
+        <label class="appearance-button" id="list"
+          ><input type="radio" name="view" value="list" checked /> List</label
+        >
+        <label class="appearance-button" id="board"
+          ><input type="radio" name="view" value="board" /> Board</label
+        >
+      </use-control-set>
+    `);
+
+    expect(getComputedStyle(element("board")).backgroundColor).toBe(transparent);
+    expect(getComputedStyle(element("list")).backgroundColor).not.toBe(transparent);
+    expect(getComputedStyle(element("list")).boxShadow).not.toBe("none");
+
+    await userEvent.click(element("board"));
+
+    expect(element("board").querySelector("input")!.checked).toBe(true);
+    await expect.poll(() => getComputedStyle(element("list")).backgroundColor).toBe(transparent);
+    expect(getComputedStyle(element("board")).backgroundColor).not.toBe(transparent);
+  });
+
+  it("moves the selection with the arrow keys and submits the selected value", async () => {
+    render(html`
+      <form id="form">
+        <use-control-set class="segmented">
+          <label class="appearance-button"
+            ><input type="radio" name="view" value="list" id="list" checked /> List</label
+          >
+          <label class="appearance-button"
+            ><input type="radio" name="view" value="board" /> Board</label
+          >
+        </use-control-set>
+      </form>
+    `);
+
+    element("list").focus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    const formData = new FormData(element("form") as HTMLFormElement);
+    expect(formData.get("view")).toBe("board");
+  });
+
+  it("rings the label of a keyboard-focused radio", async () => {
+    render(html`
+      <button id="before">Before</button>
+      <use-control-set class="segmented">
+        <label class="appearance-button" id="list"
+          ><input type="radio" name="view" value="list" checked /> List</label
+        >
+        <label class="appearance-button"
+          ><input type="radio" name="view" value="board" /> Board</label
+        >
+      </use-control-set>
+    `);
+
+    element("before").focus();
+    await userEvent.tab();
+
+    await expect.poll(() => getComputedStyle(element("list")).outlineStyle).toBe("solid");
+  });
+
+  it("raises an aria-pressed button but not a mixed one", async () => {
+    render(html`
+      <use-control-set class="segmented">
+        <button type="button" id="pressed" aria-pressed="true">Day</button>
+        <button type="button" id="mixed" aria-pressed="mixed">Week</button>
+        <button type="button" id="unpressed" aria-pressed="false">Month</button>
+      </use-control-set>
+    `);
+
+    expect(getComputedStyle(element("pressed")).backgroundColor).not.toBe(transparent);
+    expect(getComputedStyle(element("mixed")).backgroundColor).toBe(transparent);
+    expect(getComputedStyle(element("unpressed")).backgroundColor).toBe(transparent);
+  });
+
+  it("drops the fused strip's overlap, squared corners, and shared shadow", async () => {
+    render(html`
+      <use-control-set class="segmented" id="set">
+        <button type="button" id="first" aria-pressed="true">Day</button>
+        <button type="button" id="middle" aria-pressed="false">Week</button>
+        <button type="button" id="last" aria-pressed="false">Month</button>
+      </use-control-set>
+    `);
+
+    expect(getComputedStyle(element("set")).boxShadow).toBe("none");
+    expect(getComputedStyle(element("set")).backgroundColor).not.toBe(transparent);
+
+    const radius = getComputedStyle(element("first")).borderTopRightRadius;
+    expect(radius).not.toBe("0px");
+    for (const id of ["first", "middle", "last"]) {
+      const style = getComputedStyle(element(id));
+      expect(style.marginInlineStart).toBe("0px");
+      expect(style.borderTopLeftRadius).toBe(radius);
+      expect(style.borderBottomRightRadius).toBe(radius);
+    }
+  });
+
+  it("keeps a radio label as tall as a button segment", async () => {
+    render(html`
+      <use-control-set class="segmented">
+        <label class="appearance-button" id="label"
+          ><input type="radio" name="view" value="list" checked /> List</label
+        >
+        <button type="button" id="button" aria-pressed="false">Board</button>
+      </use-control-set>
+    `);
+
+    expect(element("label").getBoundingClientRect().height).toBe(
+      element("button").getBoundingClientRect().height,
+    );
+  });
+
+  it("shrinks every segment and the track's radius with the small class", async () => {
+    render(html`
+      <use-control-set class="segmented" id="base-set">
+        <label class="appearance-button" id="base-label"
+          ><input type="radio" name="base" value="list" checked /> List</label
+        >
+      </use-control-set>
+      <use-control-set class="segmented small" id="small-set">
+        <label class="appearance-button" id="small-label"
+          ><input type="radio" name="small" value="list" checked /> List</label
+        >
+        <button type="button" id="small-button" aria-pressed="false">Board</button>
+      </use-control-set>
+      <button type="button" class="small" id="lone-small">Board</button>
+    `);
+
+    const baseHeight = element("base-label").getBoundingClientRect().height;
+    const smallHeight = element("small-label").getBoundingClientRect().height;
+    expect(smallHeight).toBeLessThan(baseHeight);
+    expect(element("small-button").getBoundingClientRect().height).toBe(smallHeight);
+    expect(getComputedStyle(element("small-label")).fontSize).toBe(
+      getComputedStyle(element("lone-small")).fontSize,
+    );
+    expect(getComputedStyle(element("small-set")).borderTopLeftRadius).toBe(
+      getComputedStyle(element("lone-small")).borderTopLeftRadius,
+    );
+  });
+
+  it("fills only the thumb with a primary or danger variant on the set", async () => {
+    render(html`
+      <use-control-set class="segmented" id="neutral-set">
+        <label class="appearance-button" id="neutral"
+          ><input type="radio" name="neutral" value="list" checked /> List</label
+        >
+      </use-control-set>
+      <use-control-set class="segmented primary" id="primary-set">
+        <label class="appearance-button" id="primary"
+          ><input type="radio" name="primary" value="list" checked /> List</label
+        >
+        <label class="appearance-button" id="primary-unselected"
+          ><input type="radio" name="primary" value="board" /> Board</label
+        >
+      </use-control-set>
+      <use-control-set class="segmented danger">
+        <label class="appearance-button" id="danger"
+          ><input type="radio" name="danger" value="list" checked /> List</label
+        >
+      </use-control-set>
+      <button type="button" class="primary" id="lone-primary">Save</button>
+      <button type="button" class="danger" id="lone-danger">Delete</button>
+    `);
+
+    const primaryStyle = getComputedStyle(element("primary"));
+    const lonePrimaryStyle = getComputedStyle(element("lone-primary"));
+    expect(primaryStyle.backgroundColor).toBe(lonePrimaryStyle.backgroundColor);
+    expect(primaryStyle.color).toBe(lonePrimaryStyle.color);
+    expect(getComputedStyle(element("danger")).backgroundColor).toBe(
+      getComputedStyle(element("lone-danger")).backgroundColor,
+    );
+    expect(getComputedStyle(element("primary-unselected")).backgroundColor).toBe(transparent);
+    expect(getComputedStyle(element("primary-set")).backgroundColor).toBe(
+      getComputedStyle(element("neutral-set")).backgroundColor,
+    );
+  });
+
+  it("squares icon-only buttons and radio labels at both sizes", async () => {
+    render(html`
+      <use-control-set class="segmented" id="base-set">
+        <button type="button" aria-label="List" aria-pressed="true" id="base-button">
+          <svg width="16" height="16"></svg>
+        </button>
+        <label class="appearance-button" id="base-label">
+          <input type="radio" name="base-icon" value="board" aria-label="Board" />
+          <svg width="16" height="16"></svg>
+        </label>
+        <button type="button" aria-pressed="false" id="base-text">Calendar</button>
+      </use-control-set>
+      <use-control-set class="segmented small">
+        <button type="button" aria-label="List" aria-pressed="true" id="small-button">
+          <svg width="16" height="16"></svg>
+        </button>
+        <label class="appearance-button" id="small-label">
+          <input type="radio" name="small-icon" value="board" aria-label="Board" />
+          <svg width="16" height="16"></svg>
+        </label>
+        <button type="button" aria-pressed="false" id="small-text">Calendar</button>
+      </use-control-set>
+    `);
+
+    for (const size of ["base", "small"]) {
+      const textHeight = element(`${size}-text`).getBoundingClientRect().height;
+      for (const kind of ["button", "label"]) {
+        const box = element(`${size}-${kind}`).getBoundingClientRect();
+        expect(box.width).toBe(box.height);
+        expect(box.height).toBe(textHeight);
+      }
+    }
+    expect(element("small-button").getBoundingClientRect().width).toBeLessThan(
+      element("base-button").getBoundingClientRect().width,
+    );
+  });
+});

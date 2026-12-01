@@ -182,3 +182,90 @@ describe("button", () => {
     }
   });
 });
+
+describe("radio label button", () => {
+  function element(id: string) {
+    return document.getElementById(id)!;
+  }
+
+  it("holds a label with a checked radio in the pressed look", async () => {
+    render(html`
+      <label class="appearance-button" id="checked">
+        <input type="radio" name="view" value="list" checked /> List
+      </label>
+      <label class="appearance-button" id="unchecked">
+        <input type="radio" name="view" value="board" /> Board
+      </label>
+      <button type="button" aria-pressed="true" id="pressed">List</button>
+      <button type="button" id="resting">Board</button>
+    `);
+
+    expect(getComputedStyle(element("checked")).backgroundColor).toBe(
+      getComputedStyle(element("pressed")).backgroundColor,
+    );
+    expect(getComputedStyle(element("unchecked")).backgroundColor).toBe(
+      getComputedStyle(element("resting")).backgroundColor,
+    );
+    expect(box("checked").height).toBe(box("pressed").height);
+  });
+
+  it("clips the radio but keeps it focusable and moves the check on click", async () => {
+    render(html`
+      <label class="appearance-button" id="list">
+        <input type="radio" name="view" value="list" id="list-radio" checked /> List
+      </label>
+      <label class="appearance-button" id="board">
+        <input type="radio" name="view" value="board" id="board-radio" /> Board
+      </label>
+    `);
+
+    expect(getComputedStyle(element("list-radio")).clipPath).toBe("inset(50%)");
+    await userEvent.click(element("board"));
+    expect((element("board-radio") as HTMLInputElement).checked).toBe(true);
+    expect(document.activeElement).toBe(element("board-radio"));
+  });
+
+  it("rings the label of a keyboard-focused radio", async () => {
+    render(html`
+      <button type="button" id="before">Before</button>
+      <label class="appearance-button" id="list">
+        <input type="radio" name="view" value="list" checked /> List
+      </label>
+    `);
+
+    element("before").focus();
+    await userEvent.tab();
+
+    await expect.poll(() => getComputedStyle(element("list")).outlineWidth).not.toBe("0px");
+  });
+
+  it("dims a label whose radio is disabled", async () => {
+    render(html`
+      <label class="appearance-button" id="disabled">
+        <input type="radio" name="view" value="list" disabled /> List
+      </label>
+    `);
+
+    expect(Number(getComputedStyle(element("disabled")).opacity)).toBeLessThan(1);
+  });
+
+  it("squares an icon-only label named by its radio, and an icon-only link", async () => {
+    render(html`
+      <label class="appearance-button" id="label">
+        <input type="radio" name="view" value="list" aria-label="List" />
+        <span class="icon" aria-hidden="true">&#9776;</span>
+      </label>
+      <a class="appearance-button" href="#" aria-label="Close" id="link"
+        ><span class="icon">&times;</span></a
+      >
+      <button type="button" aria-label="Close" id="button">
+        <span class="icon">&times;</span>
+      </button>
+    `);
+
+    for (const id of ["label", "link"]) {
+      expect(box(id).width).toBe(box(id).height);
+      expect(box(id).height).toBe(box("button").height);
+    }
+  });
+});

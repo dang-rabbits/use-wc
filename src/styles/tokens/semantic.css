@@ -444,6 +444,38 @@
      value instead of a hard corner. */
   --usewc-layout-control-set-gap: calc(-1 * var(--usewc-layout-button-border));
   --usewc-effect-control-set-border-radius-sequential: 0;
+  /* - Segmented — `use-control-set.segmented` (see `theme/control-set-segmented.css`): a sunken
+     track holding flat segments, with the selected one raised as a thumb. The thumb radius is
+     the track's own radius minus the inset between them, so the two corners stay concentric. */
+  --usewc-color-control-set-segmented-track-background: var(--usewc-color-graphite-100);
+  --usewc-color-control-set-segmented-track-border: var(--usewc-color-button-base-border-static);
+  --usewc-color-control-set-segmented-segment-text: var(--usewc-color-document-text-muted);
+  --usewc-color-control-set-segmented-segment-text-hover: var(--usewc-color-document-text);
+  --usewc-color-control-set-segmented-segment-background-hover: oklch(
+    from var(--usewc-color-document-text) l c h / 0.05
+  );
+  --usewc-color-control-set-segmented-thumb-background: var(--usewc-color-document-background);
+  --usewc-color-control-set-segmented-thumb-border: var(--usewc-color-button-base-border-static);
+  --usewc-color-control-set-segmented-thumb-text: var(--usewc-color-document-text);
+  --usewc-layout-control-set-segmented-padding: var(--usewc-space-2);
+  --usewc-layout-control-set-segmented-gap: var(--usewc-space-2);
+  --usewc-effect-control-set-segmented-track-border-radius: var(--usewc-effect-button-border-radius);
+  --usewc-effect-control-set-segmented-thumb-border-radius: max(
+    0px,
+    calc(
+      var(--usewc-effect-control-set-segmented-track-border-radius) -
+        var(--usewc-layout-control-set-segmented-padding) - var(--usewc-layout-button-border)
+    )
+  );
+  --usewc-effect-control-set-segmented-small-track-border-radius: var(--usewc-effect-button-small-border-radius);
+  --usewc-effect-control-set-segmented-small-thumb-border-radius: max(
+    0px,
+    calc(
+      var(--usewc-effect-control-set-segmented-small-track-border-radius) -
+        var(--usewc-layout-control-set-segmented-padding) - var(--usewc-layout-button-border)
+    )
+  );
+  --usewc-effect-control-set-segmented-thumb-box-shadow: 0 1px 2px oklch(0 0 0 / 0.12);
 
   /* Badge — a rose fill with white text: a warm pink-red that stays clear of the danger red's
      hue and the primary blue, so a count badge doesn't read as an error or a button. The fill
@@ -796,6 +828,12 @@
        to separate the two. */
     --usewc-color-button-base-background-static: var(--usewc-color-graphite-750);
     --usewc-color-surface-border: var(--usewc-color-graphite-700);
+    /* A dark track sinks below the page rather than tinting above it, and the thumb takes a
+       base button's lighter face, since a page-colored thumb would barely lift off it. */
+    --usewc-color-control-set-segmented-track-background: var(--usewc-color-graphite-950);
+    --usewc-color-control-set-segmented-track-border: var(--usewc-color-graphite-750);
+    --usewc-color-control-set-segmented-thumb-background: var(--usewc-color-graphite-750);
+    --usewc-color-control-set-segmented-thumb-border: var(--usewc-color-graphite-700);
     --usewc-effect-button-base-shift: 1;
     --usewc-effect-button-base-border-direction: 1;
     --usewc-effect-button-base-border-step: 0.085;
