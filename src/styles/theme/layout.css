@@ -80,6 +80,10 @@
     flex-direction: row;
   }
 
+  use-layout[align] {
+    text-align: inherit;
+  }
+
   use-layout[align="start"] {
     align-items: start;
   }
