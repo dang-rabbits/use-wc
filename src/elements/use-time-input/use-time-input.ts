@@ -488,7 +488,9 @@ export class UseTimeInput extends LocaleDigitsElement(LocalizedElement(UseLocale
               .value=${this.#segmentText(part.type)}
               ?disabled=${this.disabled}
               ?readonly=${this.readOnly}
-              aria-label=${this.string(part.type === "fractionalSecond" ? "millisecond" : part.type)}
+              aria-label=${this.string(
+                part.type === "fractionalSecond" ? "millisecond" : part.type,
+              )}
               aria-valuemin=${this.#getMinValue(part.type)}
               aria-valuemax=${this.#getMaxValue(part.type) ?? nothing}
               aria-valuenow=${this.segmentNumber(this.#valueData[part.type]) ?? nothing}
