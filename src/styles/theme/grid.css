@@ -3,13 +3,13 @@
    into their own layouts. `use-gridhead`/`use-gridbody`/`use-gridcell` all render into light DOM,
    so this layer styles them directly; `use-gridrow` has a shadow root but its host is styleable.
 
-   A cell holding a use-intl-number reads as tabular data, so it defaults to end-aligned text
-   with tabular-nums, which locks every digit to the same width so values stack and compare
-   cleanly down a column. text-align and font-variant-numeric are both inherited, so setting them
-   on use-gridcell reaches the formatted text inside use-intl-number's shadow root without needing
-   a rule scoped to use-intl-number itself. */
+   A cell holding a use-intl-number, use-intl-datetime or use-intl-duration reads as tabular
+   data, so it defaults to end-aligned text with tabular-nums, which locks every digit to the same
+   width so values stack and compare cleanly down a column. text-align and font-variant-numeric
+   are both inherited, so setting them on use-gridcell reaches the formatted text inside each
+   element's shadow root without needing a rule scoped to the element itself. */
 @layer use-theme.grid {
-  use-gridcell:has(use-intl-number, use-intl-datetime) {
+  use-gridcell:has(use-intl-number, use-intl-datetime, use-intl-duration) {
     text-align: end;
     font-variant-numeric: tabular-nums;
 
