@@ -7,15 +7,35 @@ const config: StorybookConfig = {
   addons: ["@storybook/addon-a11y", "@storybook/addon-links", "@storybook/addon-docs"],
   framework: {
     name: "@storybook/web-components-vite",
-    options: {},
+    options: {
+      customElementsManifest: "../custom-elements.json",
+    },
   },
+  storySorts: [
+    {
+      order: [
+        "About use-wc",
+        "Web Components",
+        "Design System",
+        [
+          "Overview",
+          "Token Naming",
+          "Tokens",
+          "Native Elements",
+          "use-control-set",
+          "use-field",
+          "use-layout",
+          "use-pattern",
+          "use-prose",
+          "Tools",
+        ],
+        "Localization",
+        ["Overview", "Translations"],
+      ],
+    },
+  ],
   viteFinal: async (config) => {
     return mergeConfig(config, {
-      server: {
-        headers: {
-          "X-Frame-Options": "ALLOWALL",
-        },
-      },
       optimizeDeps: {
         include: ["@storybook/addon-docs"],
       },
