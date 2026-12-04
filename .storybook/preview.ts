@@ -1,5 +1,4 @@
 import type { Preview } from "@storybook/web-components-vite";
-import { setCustomElementsManifest } from "@storybook/web-components-vite";
 import { create } from "storybook/theming";
 import { createElement, useSyncExternalStore } from "react";
 import type { PropsWithChildren } from "react";
@@ -26,7 +25,6 @@ import "../src/elements";
 
 import customElements from "../custom-elements.json";
 
-setCustomElementsManifest(customElements);
 registerLocales({ locales: sampleStrings });
 
 const stringFiles = import.meta.glob<Record<string, unknown>>("../src/elements/**/*.strings.json", {
@@ -214,30 +212,6 @@ const preview: Preview = {
       // consumer would ever write themselves.
       source: {
         excludeDecorators: true,
-      },
-    },
-
-    options: {
-      storySort: {
-        order: [
-          "About use-wc",
-          "Web Components",
-          "Design System",
-          [
-            "Overview",
-            "Token Naming",
-            "Tokens",
-            "Native Elements",
-            "use-control-set",
-            "use-field",
-            "use-layout",
-            "use-pattern",
-            "use-prose",
-            "Tools",
-          ],
-          "Localization",
-          ["Overview", "Translations"],
-        ],
       },
     },
 
