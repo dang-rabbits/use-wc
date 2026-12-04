@@ -5,6 +5,7 @@
     &::file-selector-button {
       all: unset;
       display: inline-flex;
+      box-sizing: border-box;
     }
 
     --usewc-local-button-text-static: var(--usewc-color-button-base-text-static);
@@ -133,7 +134,10 @@
       }
     }
 
-    &:not([type="file"]):is([aria-label], [aria-labelledby]):has(> use-caret:empty, > :is(svg, .icon):only-child) {
+    &:not([type="file"]):is(
+        :is([aria-label], [aria-labelledby]):has(> use-caret:empty, > :is(svg, .icon):only-child),
+        :has(> input[type="radio"]:is([aria-label], [aria-labelledby])):has(> :is(svg, .icon))
+      ) {
       /*
        * :empty on use-caret checks for no text nodes at all, not just "no element siblings" —
        * that's what makes it safe to key square sizing off of: a caret with a label
@@ -143,7 +147,9 @@
        * since `:only-child` only counts sibling *elements* — so it's gated behind
        * `[aria-label]`/`[aria-labelledby]` too: a real icon-only button needs one of those for
        * accessibility regardless, while a button with its own visible text normally carries
-       * neither, and that's a more reliable signal than DOM shape alone.
+       * neither, and that's a more reliable signal than DOM shape alone. A radio label takes
+       * that signal from its radio instead: an `aria-label` on the label itself wouldn't name the
+       * radio, so an icon-only radio label carries its accessible name on the radio it wraps.
        */
       /* aspect-ratio doesn't reliably resolve here — as a flex item inside use-control-set (or
        any flex/grid ancestor), its hypothetical main size can be computed from content before the
@@ -173,7 +179,29 @@
       margin-inline-end: var(--usewc-layout-input-gap-inline);
     }
 
-    &:where(:hover, :focus-visible),
+    /* A `label.appearance-button` wrapping a radio is a button-styled choice: the label is the
+       control people see and click, and the radio inside it is clipped to nothing rather than
+       hidden, so it keeps its form value, its arrow-key group navigation, and its place in the
+       accessibility tree. Its checked, focused, and disabled states show on the label through
+       `:has()` in the state rules around this one. */
+    &:where(label):has(> input[type="radio"]) {
+      position: relative;
+    }
+
+    & > input[type="radio"] {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      pointer-events: none;
+      clip-path: inset(50%);
+
+      use-theme-escape & {
+        all: revert-layer;
+      }
+    }
+
+    &:where(:hover, :focus-visible, :has(> input[type="radio"]:focus-visible)),
     &:hover::file-selector-button {
       --usewc-local-button-text: var(--usewc-local-button-text-hover);
       --usewc-local-button-background: var(--usewc-local-button-background-hover);
@@ -181,7 +209,7 @@
       --usewc-local-button-box-shadow: var(--usewc-local-button-box-shadow-hover);
     }
 
-    &:focus-visible {
+    &:is(:focus-visible, :has(> input[type="radio"]:focus-visible)) {
       --usewc-effect-outline-width: var(--usewc-effect-outline-size);
     }
 
@@ -194,7 +222,8 @@
     }
 
     &:disabled,
-    &[aria-disabled="true"] {
+    &[aria-disabled="true"],
+    &:has(> input[type="radio"]:disabled) {
       --usewc-effect-opacity: var(--usewc-effect-form-opacity-disabled);
       --usewc-effect-pointer-events: none;
     }
@@ -295,12 +324,18 @@
     }
 
     /* A current or pressed button holds its variant's own `-pressed` look at rest and on hover —
-       the current page in a pagination `use-control-set`, or a toggle that's on. A `mixed` toggle
+       the current page in a pagination `use-control-set`, a toggle that's on, or a
+       `label.appearance-button` whose radio is checked. A `mixed` toggle
        (bold over a partly bold selection) reads as on too. The `-pressed` tokens default to the
        variant's `-active` ones, but stay separate so a theme can tell a held toggle apart from a
        click. It comes after the variant blocks so it re-points whichever `-pressed` values they
        set, rather than the base ones. */
-    &:is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-pressed="mixed"]) {
+    &:is(
+      [aria-current]:not([aria-current="false"]),
+      [aria-pressed="true"],
+      [aria-pressed="mixed"],
+      :has(> input[type="radio"]:checked)
+    ) {
       --usewc-local-button-text-static: var(--usewc-local-button-text-pressed);
       --usewc-local-button-background-static: var(--usewc-local-button-background-pressed);
       --usewc-local-button-border-static: var(--usewc-local-button-border-pressed);

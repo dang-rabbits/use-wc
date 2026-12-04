@@ -55,6 +55,31 @@ import { customElement } from "lit/decorators.js";
  * A formatting toolbar works the same way with toggle buttons: `aria-pressed="true"` (or `"mixed"`,
  * for a selection it only partly covers) holds a format that's on in its pressed look.
  *
+ * A `label.appearance-button` wrapping a radio is a button-styled choice: the radio is clipped
+ * out of sight but stays focusable, and a checked radio holds its label in the pressed look. A set
+ * of them is a radio group that holds a form value, keeps one choice selected, and moves the
+ * selection with the arrow keys, with no script.
+ *
+ * The `segmented` class turns a set into a segmented control: a sunken track whose selected
+ * segment is raised as a thumb (see `theme/control-set-segmented.css`). Radio labels are the
+ * native form:
+ *
+ * ```html
+ * <fieldset>
+ *   <legend>View</legend>
+ *   <use-control-set class="segmented">
+ *     <label class="appearance-button"><input type="radio" name="view" value="list" checked /> List</label>
+ *     <label class="appearance-button"><input type="radio" name="view" value="board" /> Board</label>
+ *   </use-control-set>
+ * </fieldset>
+ * ```
+ *
+ * Buttons with `aria-pressed` or links with `aria-current` work as segments too, when a script or
+ * the URL decides which one is selected. Adding `small` to the set (`class="segmented small"`)
+ * sizes every segment and the track like a small button, and adding `primary` or `danger` fills
+ * the selected thumb with that button variant's colors. An icon-only segment squares itself — a
+ * button with an `aria-label`, or a label whose radio carries the `aria-label`.
+ *
  * How the touching sides render is themeable rather than fixed: `--usewc-layout-control-set-gap`
  * (default: a negative overlap equal to the child's own border, for a seamless merged line) and
  * `--usewc-effect-control-set-border-radius-sequential` (default: `0`, for square touching

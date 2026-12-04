@@ -1,0 +1,128 @@
+/* `use-control-set.segmented` turns a set into a segmented control: one sunken track holding
+   flat segments, with the selected segment raised as a thumb. A segment is a `<button>` with
+   `aria-pressed`, an `a.appearance-button` with `aria-current`, or a `label.appearance-button`
+   wrapping a radio input — the radio form holds a real value, keeps exactly one segment
+   selected, and moves the selection with the arrow keys natively, with no script. Exactly which
+   segment is selected is read from `[aria-pressed="true"]`, `[aria-current]` (other than
+   `"false"`), or a label holding a `:checked` radio; `aria-pressed="mixed"` doesn't count, since
+   a segmented control is single choice. button.css already gives a radio label its hidden radio,
+   focus ring, and disabled dimming, so only the track and thumb are drawn here.
+
+   `.small` and the `.primary`/`.danger` variants go on the set rather than on each segment:
+   `.small` sizes every segment and the track's radius together, and a variant fills only the
+   thumb with that button variant's own fill, border, and text, leaving the track and the
+   unselected segments neutral.
+
+   An icon-only segment squares itself from the segmented sizes, so it shrinks with `.small`
+   instead of keeping button.css's base square, detected the same way button.css detects one.
+
+   This lives in its own layer, imported after `control-set.css` and `form.css`, so plain
+   selectors here win over the fused-strip rules (negative gap, squared touching corners, the
+   shared outset shadow) and over `use-field`'s label styling without a specificity contest. */
+@layer use-theme.control-set-segmented {
+  use-control-set.segmented {
+    display: inline-flex;
+    gap: var(--usewc-layout-control-set-segmented-gap);
+    padding: var(--usewc-layout-control-set-segmented-padding);
+    background: var(--usewc-color-control-set-segmented-track-background);
+    border: var(--usewc-layout-button-border) var(--usewc-effect-button-border-style)
+      var(--usewc-color-control-set-segmented-track-border);
+    border-radius: var(--usewc-effect-control-set-segmented-track-border-radius);
+    box-shadow: none;
+
+    --usewc-local-control-set-segmented-padding-block: var(--usewc-layout-button-base-padding-block);
+    --usewc-local-control-set-segmented-padding-inline: var(--usewc-layout-button-base-padding-inline);
+    --usewc-local-control-set-segmented-gap: var(--usewc-layout-button-base-gap);
+    --usewc-local-control-set-segmented-font-size: var(--usewc-font-button-base-size);
+    --usewc-local-control-set-segmented-line-height: var(--usewc-layout-button-line-height);
+    --usewc-local-control-set-segmented-thumb-radius: var(--usewc-effect-control-set-segmented-thumb-border-radius);
+    --usewc-local-control-set-segmented-thumb-text: var(--usewc-color-control-set-segmented-thumb-text);
+    --usewc-local-control-set-segmented-thumb-background: var(--usewc-color-control-set-segmented-thumb-background);
+    --usewc-local-control-set-segmented-thumb-border: var(--usewc-color-control-set-segmented-thumb-border);
+
+    &.primary {
+      --usewc-local-control-set-segmented-thumb-text: var(--usewc-color-button-primary-text-static);
+      --usewc-local-control-set-segmented-thumb-background: var(--usewc-color-button-primary-background-static);
+      --usewc-local-control-set-segmented-thumb-border: var(--usewc-color-button-primary-border-static);
+    }
+
+    &.danger {
+      --usewc-local-control-set-segmented-thumb-text: var(--usewc-color-button-danger-text-static);
+      --usewc-local-control-set-segmented-thumb-background: var(--usewc-color-button-danger-background-static);
+      --usewc-local-control-set-segmented-thumb-border: var(--usewc-color-button-danger-border-static);
+    }
+
+    &.small {
+      border-radius: var(--usewc-effect-control-set-segmented-small-track-border-radius);
+      --usewc-local-control-set-segmented-padding-block: var(--usewc-layout-button-small-padding-block);
+      --usewc-local-control-set-segmented-padding-inline: var(--usewc-layout-button-small-padding-inline);
+      --usewc-local-control-set-segmented-gap: var(--usewc-layout-button-small-gap);
+      --usewc-local-control-set-segmented-font-size: var(--usewc-font-button-small-size);
+      --usewc-local-control-set-segmented-line-height: var(--usewc-layout-button-small-line-height);
+      --usewc-local-control-set-segmented-thumb-radius: var(
+        --usewc-effect-control-set-segmented-small-thumb-border-radius
+      );
+    }
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-control-set.segmented > :is(button, .appearance-button):not(.appearance-native) {
+    --usewc-local-control-set-segmented-text: var(--usewc-color-control-set-segmented-segment-text);
+    --usewc-local-control-set-segmented-background: transparent;
+    --usewc-local-control-set-segmented-border: transparent;
+    --usewc-local-control-set-segmented-box-shadow: none;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--usewc-local-control-set-segmented-gap);
+    margin: 0;
+    padding-block: var(--usewc-local-control-set-segmented-padding-block);
+    padding-inline: var(--usewc-local-control-set-segmented-padding-inline);
+    font-family: var(--usewc-font-button-family);
+    font-size: var(--usewc-local-control-set-segmented-font-size);
+    font-weight: var(--usewc-font-button-weight);
+    line-height: var(--usewc-local-control-set-segmented-line-height);
+    white-space: nowrap;
+    cursor: default;
+    color: var(--usewc-local-control-set-segmented-text);
+    background: var(--usewc-local-control-set-segmented-background);
+    border: var(--usewc-layout-button-border) var(--usewc-effect-button-border-style)
+      var(--usewc-local-control-set-segmented-border);
+    border-radius: var(--usewc-local-control-set-segmented-thumb-radius);
+    box-shadow: var(--usewc-local-control-set-segmented-box-shadow);
+    transition: var(--usewc-transition-control), var(--usewc-effect-outline-transition);
+
+    &:is(
+      :is([aria-label], [aria-labelledby]):has(> use-caret:empty, > :is(svg, .icon):only-child),
+      :has(> input[type="radio"]:is([aria-label], [aria-labelledby])):has(> :is(svg, .icon))
+    ) {
+      --usewc-local-control-set-segmented-icon-only-size: calc(
+        var(--usewc-local-control-set-segmented-line-height) +
+          (var(--usewc-local-control-set-segmented-padding-block) + var(--usewc-layout-button-border)) * 2
+      );
+      padding-inline: 0;
+      inline-size: var(--usewc-local-control-set-segmented-icon-only-size);
+      block-size: var(--usewc-local-control-set-segmented-icon-only-size);
+    }
+
+    &:hover {
+      --usewc-local-control-set-segmented-text: var(--usewc-color-control-set-segmented-segment-text-hover);
+      --usewc-local-control-set-segmented-background: var(--usewc-color-control-set-segmented-segment-background-hover);
+    }
+
+    &:is([aria-pressed="true"], [aria-current]:not([aria-current="false"]), :has(> input[type="radio"]:checked)) {
+      --usewc-local-control-set-segmented-text: var(--usewc-local-control-set-segmented-thumb-text);
+      --usewc-local-control-set-segmented-background: var(--usewc-local-control-set-segmented-thumb-background);
+      --usewc-local-control-set-segmented-border: var(--usewc-local-control-set-segmented-thumb-border);
+      --usewc-local-control-set-segmented-box-shadow: var(--usewc-effect-control-set-segmented-thumb-box-shadow);
+    }
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+}
