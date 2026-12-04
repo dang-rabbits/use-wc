@@ -6,6 +6,7 @@ import { html } from "lit";
 import "./use-menu";
 import { UseMenu } from "./use-menu";
 import "../use-caret/use-caret";
+import "../use-layout/use-layout";
 // The menu's positioning and surface styling live in the design system's theme layer, not in
 // the component's own styles, so it has to be loaded explicitly here. theme.css consumes custom
 // properties defined in tokens.css, so both are required.
@@ -486,6 +487,49 @@ describe("use-menu", () => {
 
       option.setAttribute("aria-checked", "true");
       expect(markImage(option)).not.toBe("none");
+    });
+  });
+
+  describe("group labels", () => {
+    async function openGroupLabel() {
+      const trigger = document.getElementById("group-trigger") as HTMLButtonElement;
+      const menu = document.getElementById("group-menu") as UseMenu;
+      await menu.updateComplete;
+
+      await userEvent.click(trigger);
+      await waitForOpenState(menu, true);
+
+      return getComputedStyle(menu.querySelector('[role="group"]')!, "::before");
+    }
+
+    it("align to the start inside a centered layout", async () => {
+      render(html`
+        <use-layout direction="row" align="center">
+          <button id="group-trigger" popovertarget="group-menu">Menu</button>
+          <use-menu id="group-menu" aria-label="Menu">
+            <div role="group" aria-label="Organizations">
+              <button role="menuitem">menu item 1</button>
+            </div>
+          </use-menu>
+        </use-layout>
+      `);
+
+      expect((await openGroupLabel()).textAlign).toBe("start");
+    });
+
+    it("align to the start under inherited center text alignment", async () => {
+      render(html`
+        <div style="text-align: center">
+          <button id="group-trigger" popovertarget="group-menu">Menu</button>
+          <use-menu id="group-menu" aria-label="Menu">
+            <div role="group" aria-label="Organizations">
+              <button role="menuitem">menu item 1</button>
+            </div>
+          </use-menu>
+        </div>
+      `);
+
+      expect((await openGroupLabel()).textAlign).toBe("start");
     });
   });
 

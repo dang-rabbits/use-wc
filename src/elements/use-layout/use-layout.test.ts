@@ -390,6 +390,19 @@ describe("use-layout", () => {
       expect(styleOf(layout, "justify-content")).toBe("space-between");
     });
 
+    it("inherits text-align instead of taking the legacy align hint", async () => {
+      render(html`
+        <div style="text-align: end">
+          <use-layout align="center"><p>item</p></use-layout>
+        </div>
+      `);
+      const layout = document.querySelector("use-layout")!;
+
+      expect(styleOf(layout, "align-items")).toBe("center");
+      expect(styleOf(layout, "text-align")).toBe("end");
+      expect(styleOf(layout.querySelector("p")!, "text-align")).toBe("end");
+    });
+
     it("renders inline-flex with the inline attribute", async () => {
       render(html`<use-layout inline><div>item</div></use-layout>`);
 

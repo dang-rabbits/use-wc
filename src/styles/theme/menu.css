@@ -123,6 +123,7 @@
     [role="group"][aria-label] {
       &::before {
         content: attr(aria-label);
+        text-align: start;
         padding: var(--usewc-layout-popover-menu-padding);
         font-size: var(--usewc-font-popover-menu-header-size);
         font-weight: var(--usewc-font-popover-menu-header-weight);
