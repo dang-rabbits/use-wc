@@ -33,3 +33,6 @@ vscode.css-custom-data.json
 *.sw?
 
 .vitest
+
+# Claude Code
+.claude/

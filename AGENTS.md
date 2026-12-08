@@ -111,6 +111,7 @@ For GitHub Actions, consider using [`voidzero-dev/setup-vp`](https://github.com/
 
 ## Git Workflow
 
+- never work, commit, or push directly on `main` or `pre`; always create a branch from `pre` first
 - use conventional commits for commit messages with lowercase types and scopes
 - PRs should go to the `pre` branch instead of `main` branch
 - before committing, these commands should pass successfully: `vp run build`, `vp test`, and `vp lint`
