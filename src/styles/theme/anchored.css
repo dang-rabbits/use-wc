@@ -25,7 +25,7 @@
      scrolls the content once the cap bites; a surface with a `use-layout[fill]` region already
      scrolls that region (`layout.css`), so the surface itself never overflows there and this
      `overflow` is inert. */
-  use-anchored > :is(dialog, [popover]):not(use-menu, .appearance-native):is([open], :popover-open) {
+  use-anchored > :is(dialog, [popover]):not(use-menu, use-datalist, .appearance-native):is([open], :popover-open) {
     margin-block: var(--usewc-layout-surface-anchor-offset);
     max-block-size: min(80dvh, max(45dvh, 100% - var(--usewc-layout-surface-padding) * 2));
     overflow: auto;

@@ -1,7 +1,9 @@
 import { LitElement, css, html } from "lit";
+import type { PropertyValues } from "lit";
 import { customElement, property, query, queryAssignedElements } from "lit/decorators.js";
 import { UseOption } from "../use-option/use-option";
 import createId from "../../utils/create-id";
+import { ActiveDescendantController } from "../../utils/active-descendant-controller";
 
 // TODO disabled https://dev.to/stuffbreaker/custom-forms-with-web-components-and-elementinternals-4jaj
 // TODO valid / invalid https://dev.to/stuffbreaker/custom-forms-with-web-components-and-elementinternals-4jaj
@@ -12,9 +14,20 @@ import createId from "../../utils/create-id";
 // TODO groups
 
 const FORM_DATA_KEY = "__value";
+const SELECTION_CONTROL_ATTRIBUTE = "data-usewc-selection-control";
+const SELECTION_INPUT_ATTRIBUTE = "data-usewc-selection-input";
 
 /**
+ * A listbox form control of `use-option` elements, single or `multiple` select.
+ *
+ * `selectwith="control"` shows a native checkbox in each option, or a radio when `multiple` isn't
+ * set, in place of the checkmark, the way `use-grid` shows its selection column. The controls are
+ * only the indicator: they're `inert`, so clicks land on the option and focus stays on the
+ * listbox, and the option's own `aria-selected` is what assistive technology reads.
+ *
  * @slot default NodeList of `use-option` elements
+ * @attr selectwith `"indicator" | "control"`: How each option shows it's selected. `indicator`,
+ * the default, shows the option's checkmark; `control` shows a native checkbox or radio.
  */
 @customElement("use-listbox-input")
 export class UseListboxInput extends LitElement {
@@ -37,6 +50,9 @@ export class UseListboxInput extends LitElement {
 
   @property({ type: Boolean, reflect: true })
   multiple = false;
+
+  @property({ reflect: true })
+  selectwith: "indicator" | "control" = "indicator";
 
   @property({ type: Boolean })
   set disabled(flag) {
@@ -110,6 +126,7 @@ export class UseListboxInput extends LitElement {
     }
 
     this.#internals.setFormValue(this.value);
+    this.#syncSelectionControls();
 
     this.dispatchEvent(
       new CustomEvent("use-change", {
@@ -142,15 +159,16 @@ export class UseListboxInput extends LitElement {
     this.#internals.setFormValue(this.value);
   }
 
-  #activeOption: UseOption | null = null;
+  #navigation?: ActiveDescendantController;
+
   get activeOption() {
-    return this.#activeOption;
+    return (this.#navigation?.activeOption as UseOption | null | undefined) ?? null;
   }
+
   set activeOption(option: UseOption | null) {
-    this.#activeOption?.setActive(false);
-    this.#activeOption = option;
-    this.listbox.setAttribute("aria-activedescendant", option?.id ?? "");
-    option?.setActive(true);
+    if (this.#navigation) {
+      this.#navigation.activeOption = option;
+    }
   }
 
   async #initializeDisabled(disabled: boolean) {
@@ -164,7 +182,23 @@ export class UseListboxInput extends LitElement {
     }
   }
 
+  connectedCallback() {
+    super.connectedCallback();
+    this.#navigation?.connect();
+  }
+
+  disconnectedCallback() {
+    this.#navigation?.disconnect();
+    super.disconnectedCallback();
+  }
+
   firstUpdated() {
+    this.#navigation = new ActiveDescendantController(null, {
+      focusOwner: this.listbox,
+      container: this.listbox,
+      getOptions: () => this.options,
+    });
+    this.#navigation.connect();
     this.#initializeValue();
 
     this.activeOption = this.firstSelected ?? this.options.at(0) ?? null;
@@ -178,11 +212,49 @@ export class UseListboxInput extends LitElement {
     return this.#value;
   }
 
-  #handleMouseOver(event: MouseEvent) {
-    const option = (event.target as HTMLElement)?.closest("use-option") as UseOption;
-    if (option && !option.disabled) {
-      this.activeOption = option;
+  updated(changed: PropertyValues<this>) {
+    if (changed.has("selectwith") || changed.has("multiple")) {
+      this.#syncSelectionControls();
     }
+  }
+
+  #syncSelectionControls() {
+    const usesControls = this.selectwith === "control";
+    const type = this.multiple ? "checkbox" : "radio";
+
+    for (const option of this.options ?? []) {
+      let control = option.querySelector<HTMLInputElement>(
+        `:scope > input[${SELECTION_INPUT_ATTRIBUTE}]`,
+      );
+
+      if (!usesControls) {
+        control?.remove();
+        option.removeAttribute(SELECTION_CONTROL_ATTRIBUTE);
+        continue;
+      }
+
+      if (control && control.type !== type) {
+        control.remove();
+        control = null;
+      }
+
+      if (!control) {
+        control = document.createElement("input");
+        control.type = type;
+        control.inert = true;
+        control.setAttribute(SELECTION_INPUT_ATTRIBUTE, "");
+        option.prepend(control);
+      }
+
+      option.setAttribute(SELECTION_CONTROL_ATTRIBUTE, "");
+      control.checked = option.selected;
+      control.disabled = option.disabled;
+    }
+  }
+
+  #handleSlotChange() {
+    this.#navigation?.sync();
+    this.#syncSelectionControls();
   }
 
   #handleFocus() {
@@ -199,39 +271,6 @@ export class UseListboxInput extends LitElement {
     if (["Enter", " "].includes(event.key) && this.activeOption) {
       event.preventDefault();
       this.#toggleOptionValue(this.activeOption);
-      return;
-    }
-
-    const options = this.options;
-    const activeId = this.activeOption?.id;
-    const activeIndex = activeId ? options.findIndex((option) => option.id === activeId) : -1;
-
-    let moveTo: UseOption | undefined;
-    switch (event.key) {
-      case "ArrowUp":
-        event.preventDefault();
-        event.stopPropagation();
-        moveTo = activeIndex > 0 ? options.at(activeIndex - 1) : options.at(-1);
-        break;
-      case "ArrowDown":
-        event.preventDefault();
-        event.stopPropagation();
-        moveTo = activeIndex < options.length - 1 ? options.at(activeIndex + 1) : options.at(0);
-        break;
-      case "Home":
-        event.preventDefault();
-        event.stopPropagation();
-        moveTo = options.at(0);
-        break;
-      case "End":
-        event.preventDefault();
-        event.stopPropagation();
-        moveTo = options.at(options.length - 1);
-        break;
-    }
-
-    if (moveTo) {
-      this.activeOption = moveTo;
     }
   }
 
@@ -244,9 +283,8 @@ export class UseListboxInput extends LitElement {
         @click=${this.#handleClick}
         @keydown=${this.#handleKeyDown}
         @focus=${this.#handleFocus}
-        @mouseover=${this.#handleMouseOver}
       >
-        <slot></slot>
+        <slot @slotchange=${this.#handleSlotChange}></slot>
       </div>
     `;
   }

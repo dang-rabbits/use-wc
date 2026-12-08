@@ -1,5 +1,6 @@
 @layer use-theme.menu {
-  use-menu:popover-open {
+  use-menu:popover-open,
+  use-datalist:popover-open {
     --min-size: 30vh;
     --max-size: 80vh;
 
@@ -56,6 +57,10 @@
       margin-inline-start: auto;
     }
 
+    &[hidden] {
+      display: none;
+    }
+
     use-theme-escape & {
       all: revert-layer;
     }
@@ -72,8 +77,35 @@
     }
   }
 
-  use-listbox-input:not(:has(use-option:hover)):focus use-option:state(active) {
+  /* Hovering an item makes it the focused or active one, so once the keyboard moves on, the item
+   still under a resting pointer drops its hover look and only one item stays highlighted. */
+  use-menu:focus-within :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):hover:not(:focus),
+  :is(use-datalist, use-listbox-input) use-option:hover:not(:state(active)) {
+    --usewc-color-popover-menu-item-background: var(--usewc-color-popover-menu-item-background-static);
+    --usewc-color-popover-menu-item-text: var(--usewc-color-popover-menu-item-text-static);
+  }
+
+  use-listbox-input:focus use-option:state(active) {
     --usewc-color-popover-menu-item-background: var(--usewc-color-popover-menu-item-background-active);
+  }
+
+  /* A datalist option is highlighted by being the active descendant, whether the pointer or the
+   keyboard put it there, so it takes the same tokens as a hovered menu item. */
+  use-datalist use-option:state(active) {
+    --usewc-color-popover-menu-item-background: var(--usewc-color-popover-menu-item-background-hover);
+    --usewc-color-popover-menu-item-text: var(--usewc-color-popover-menu-item-text-hover);
+  }
+
+  /* A popover list closes on a pick, so its options don't show a checkmark or keep room for one,
+   lining their text up with menu items. */
+  use-datalist[popover] use-option::part(selected-indicator),
+  use-datalist[popover] use-option::part(deselected-indicator) {
+    display: none;
+  }
+
+  use-theme-escape use-datalist[popover] use-option::part(selected-indicator),
+  use-theme-escape use-datalist[popover] use-option::part(deselected-indicator) {
+    all: revert-layer;
   }
 
   use-listbox-input {
@@ -119,7 +151,8 @@
   }
 
   use-menu,
-  use-listbox-input {
+  use-listbox-input,
+  use-datalist {
     [role="group"][aria-label] {
       &::before {
         content: attr(aria-label);

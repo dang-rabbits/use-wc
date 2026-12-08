@@ -183,6 +183,79 @@ export const FormMultipleValues: Story = {
  * latter is how a consumer renders an empty checkbox instead of just reserved blank space.
  * Either can be left unset to keep the built-in default for that state.
  */
+const fruits = ["Apple", "Apricot", "Banana", "Blueberry", "Cherry", "Grape", "Mango", "Peach"];
+
+function filterOptions(event: Event) {
+  const input = event.currentTarget as HTMLInputElement;
+  const query = input.value.trim().toLowerCase();
+  const listbox = document.getElementById(input.getAttribute("aria-controls") ?? "");
+  const status = listbox?.nextElementSibling;
+  let matches = 0;
+
+  for (const option of listbox?.querySelectorAll("use-option") ?? []) {
+    option.hidden = !option.textContent?.toLowerCase().includes(query);
+    matches += option.hidden ? 0 : 1;
+  }
+
+  if (status) {
+    status.textContent = query ? `${matches} ${matches === 1 ? "result" : "results"}` : "";
+  }
+}
+
+/**
+ * A search field above the listbox that hides the options that don't match, by setting `hidden`
+ * on them in its `input` handler; arrow keys skip hidden options. The search field and the
+ * listbox are separate tab stops, so keyboard users type, press Tab, then arrow through the
+ * matches. The search field names the listbox it filters with `aria-controls`, and a
+ * `role="status"` region announces how many options match, since the list changing isn't
+ * announced on its own (WCAG 4.1.3 Status Messages). For filtering with focus staying in the
+ * search field the whole time, use `use-datalist`.
+ */
+export const Filtered: Story = {
+  render: (_args, context) => html`
+    <input
+      type="search"
+      aria-label="Filter fruits"
+      aria-controls="${context.id}-fruits"
+      placeholder="Filter"
+      @input=${filterOptions}
+    />
+    <use-listbox-input id="${context.id}-fruits" name="fruits" multiple aria-label="Fruits">
+      ${fruits.map((fruit) => html`<use-option value=${fruit.toLowerCase()}>${fruit}</use-option>`)}
+    </use-listbox-input>
+    <p role="status"></p>
+  `,
+};
+
+/**
+ * `selectwith="control"` shows a native radio in each option in place of the checkmark. The
+ * radios are only the indicator: clicks land on the option and focus stays on the listbox.
+ */
+export const SelectWithControl: Story = {
+  render: () => html`
+    <use-listbox-input name="size" selectwith="control" aria-label="Size">
+      <use-option value="small">Small</use-option>
+      <use-option value="medium" selected>Medium</use-option>
+      <use-option value="large">Large</use-option>
+      <use-option value="extra-large" disabled>Extra large</use-option>
+    </use-listbox-input>
+  `,
+};
+
+/**
+ * With `multiple`, `selectwith="control"` shows a native checkbox in each option.
+ */
+export const SelectWithControlMultiple: Story = {
+  render: () => html`
+    <use-listbox-input name="toppings" multiple selectwith="control" aria-label="Toppings">
+      <use-option value="cheese" selected>Cheese</use-option>
+      <use-option value="mushrooms">Mushrooms</use-option>
+      <use-option value="olives" selected>Olives</use-option>
+      <use-option value="peppers">Peppers</use-option>
+    </use-listbox-input>
+  `,
+};
+
 export const CustomIndicatorSlots: Story = {
   render: () => html`
     <use-listbox-input>

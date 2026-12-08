@@ -11,6 +11,23 @@ import "../../styles/tokens.css";
 import "../../styles/theme.css";
 
 describe("use-option", () => {
+  it("exposes itself as an option with its selected and disabled states", async () => {
+    render(html`<use-option value="1" disabled>One</use-option>`);
+
+    const option = document.querySelector("use-option") as UseOption;
+    await option.updateComplete;
+
+    expect(option.getAttribute("role")).toBe("option");
+    expect(option.getAttribute("aria-selected")).toBe("false");
+    expect(option.getAttribute("aria-disabled")).toBe("true");
+
+    option.selected = true;
+    option.disabled = false;
+
+    expect(option.getAttribute("aria-selected")).toBe("true");
+    expect(option.hasAttribute("aria-disabled")).toBe(false);
+  });
+
   it("renders the built-in checkmark when selected", async () => {
     render(html`<use-option value="1" selected>One</use-option>`);
 

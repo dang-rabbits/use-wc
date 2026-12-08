@@ -106,6 +106,10 @@ export class UseOption extends LitElement {
     } else {
       this.#internals.states.delete("selected");
     }
+
+    if (this.isConnected) {
+      this.setAttribute("aria-selected", String(Boolean(flag)));
+    }
   }
 
   get selected() {
@@ -118,6 +122,10 @@ export class UseOption extends LitElement {
       this.#internals.states.add("disabled");
     } else {
       this.#internals.states.delete("disabled");
+    }
+
+    if (this.isConnected) {
+      this.#syncDisabledAttribute();
     }
   }
 
@@ -158,6 +166,25 @@ export class UseOption extends LitElement {
 
     if (this.hasAttribute("disabled")) {
       this.#internals.states.add("disabled");
+    }
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+
+    if (!this.hasAttribute("role")) {
+      this.setAttribute("role", "option");
+    }
+
+    this.setAttribute("aria-selected", String(this.selected));
+    this.#syncDisabledAttribute();
+  }
+
+  #syncDisabledAttribute() {
+    if (this.disabled) {
+      this.setAttribute("aria-disabled", "true");
+    } else {
+      this.removeAttribute("aria-disabled");
     }
   }
 
@@ -214,6 +241,10 @@ export class UseOption extends LitElement {
       cursor: default;
     }
 
+    :host([hidden]) {
+      display: none;
+    }
+
     /* Sized and centered here, on the slot itself, rather than left to the assigned or default
      content's own metrics — a plain space and a ✔ glyph (or a consumer's own slotted icons)
      don't share a width otherwise, which shifted every option sideways depending on its
@@ -237,6 +268,19 @@ export class UseOption extends LitElement {
 
     :host(:state(disabled)) {
       opacity: 0.5;
+    }
+
+    :host([data-usewc-selection-control]) {
+      gap: 0.5em;
+    }
+
+    :host([data-usewc-selection-control])
+      :is(slot[name="selected-indicator"], slot[name="deselected-indicator"]) {
+      display: none;
+    }
+
+    ::slotted(input[data-usewc-selection-input]) {
+      margin: 0;
     }
   `;
 }

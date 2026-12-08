@@ -1,0 +1,146 @@
+import { expect, describe, it } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
+import { render } from "vitest-browser-lit";
+import { html } from "lit";
+
+import "./use-listbox-input";
+import "../use-option/use-option";
+import { UseListboxInput } from "./use-listbox-input";
+import { UseOption } from "../use-option/use-option";
+
+async function renderListbox() {
+  render(html`
+    <use-listbox-input>
+      <use-option value="1">One</use-option>
+      <use-option value="2" disabled>Two</use-option>
+      <use-option value="3">Three</use-option>
+    </use-listbox-input>
+  `);
+
+  const listboxInput = document.querySelector("use-listbox-input") as UseListboxInput;
+  await listboxInput.updateComplete;
+  const options = Array.from(listboxInput.querySelectorAll<UseOption>("use-option"));
+  return { listboxInput, options };
+}
+
+describe("use-listbox-input", () => {
+  it("points the shadow listbox at the active light-DOM option", async () => {
+    const { listboxInput, options } = await renderListbox();
+
+    expect(listboxInput.listbox.ariaActiveDescendantElement).toBe(options[0]);
+    expect(options[0].matches(":state(active)")).toBe(true);
+  });
+
+  it("moves the active option with the arrow keys, skipping disabled options and wrapping", async () => {
+    const { listboxInput, options } = await renderListbox();
+    listboxInput.listbox.focus();
+
+    await userEvent.keyboard("{ArrowDown}");
+    expect(listboxInput.activeOption).toBe(options[2]);
+
+    await userEvent.keyboard("{ArrowDown}");
+    expect(listboxInput.activeOption).toBe(options[0]);
+
+    await userEvent.keyboard("{End}");
+    expect(listboxInput.activeOption).toBe(options[2]);
+    expect(options[0].matches(":state(active)")).toBe(false);
+  });
+
+  it("activates the hovered option", async () => {
+    const { listboxInput, options } = await renderListbox();
+
+    await userEvent.hover(options[2]);
+
+    expect(listboxInput.activeOption).toBe(options[2]);
+  });
+
+  it("selects the active option with Enter", async () => {
+    const { listboxInput, options } = await renderListbox();
+    listboxInput.listbox.focus();
+
+    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{Enter}");
+
+    expect(options[2].selected).toBe(true);
+    expect(listboxInput.value.get("__value")).toBe("3");
+  });
+
+  describe("selectwith control", () => {
+    async function renderControls(multiple: boolean) {
+      render(html`
+        <form>
+          <use-listbox-input name="size" selectwith="control" ?multiple=${multiple}>
+            <use-option value="small">Small</use-option>
+            <use-option value="medium" selected>Medium</use-option>
+            <use-option value="large" disabled>Large</use-option>
+          </use-listbox-input>
+        </form>
+      `);
+
+      const form = document.querySelector("form") as HTMLFormElement;
+      const listboxInput = document.querySelector("use-listbox-input") as UseListboxInput;
+      await listboxInput.updateComplete;
+      const options = Array.from(listboxInput.querySelectorAll<UseOption>("use-option"));
+      const controlOf = (option: UseOption) =>
+        option.querySelector<HTMLInputElement>(":scope > input[data-usewc-selection-input]");
+      return { form, listboxInput, options, controlOf };
+    }
+
+    it("puts an inert radio in each option, in sync with selected and disabled", async () => {
+      const { options, controlOf } = await renderControls(false);
+
+      expect(options.map((option) => controlOf(option)?.type)).toEqual(["radio", "radio", "radio"]);
+      expect(options.map((option) => controlOf(option)?.checked)).toEqual([false, true, false]);
+      expect(controlOf(options[2])?.disabled).toBe(true);
+      expect(controlOf(options[0])?.inert).toBe(true);
+      expect(options[0].hasAttribute("data-usewc-selection-control")).toBe(true);
+    });
+
+    it("hides the option's checkmark while it holds a control", async () => {
+      const { options } = await renderControls(false);
+      const indicator = options[1].shadowRoot?.querySelector('slot[name="selected-indicator"]');
+
+      expect(getComputedStyle(indicator as Element).display).toBe("none");
+    });
+
+    it("checks the clicked option's radio and keeps focus on the listbox", async () => {
+      const { form, listboxInput, options, controlOf } = await renderControls(false);
+
+      await userEvent.click(controlOf(options[0]) as HTMLInputElement, { force: true });
+
+      expect(options.map((option) => controlOf(option)?.checked)).toEqual([true, false, false]);
+      expect(new FormData(form).get("size")).toBe("small");
+      expect(listboxInput.matches(":focus-within")).toBe(true);
+    });
+
+    it("uses checkboxes with multiple and toggles them from the keyboard", async () => {
+      const { form, listboxInput, options, controlOf } = await renderControls(true);
+      listboxInput.listbox.focus();
+      listboxInput.activeOption = options[0];
+
+      await userEvent.keyboard(" ");
+
+      expect(options.map((option) => controlOf(option)?.type)).toEqual([
+        "checkbox",
+        "checkbox",
+        "checkbox",
+      ]);
+      expect(options.map((option) => controlOf(option)?.checked)).toEqual([true, true, false]);
+      expect(new FormData(form).getAll("size")).toEqual(["small", "medium"]);
+    });
+
+    it("swaps the control type when multiple changes and removes controls when turned off", async () => {
+      const { listboxInput, options, controlOf } = await renderControls(false);
+
+      listboxInput.multiple = true;
+      await listboxInput.updateComplete;
+      expect(controlOf(options[0])?.type).toBe("checkbox");
+      expect(options[0].querySelectorAll("input")).toHaveLength(1);
+
+      listboxInput.selectwith = "indicator";
+      await listboxInput.updateComplete;
+      expect(controlOf(options[0])).toBe(null);
+      expect(options[0].hasAttribute("data-usewc-selection-control")).toBe(false);
+    });
+  });
+});
