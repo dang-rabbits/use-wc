@@ -1,9 +1,7 @@
 import { LitElement, css, html } from "lit";
-import type { PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import createId from "../../utils/create-id";
-import { AnchorController } from "../../utils/anchor-controller";
-import { anchorPositioningStyles } from "../../utils/anchor-positioning-styles";
+import { AnchoredPopoverElement } from "../../utils/anchored-popover-element";
 import { getTabIndex } from "tabbable";
 
 const INITIAL_TABINDEX_ATTR = "data-usewc-menu-tabindex";
@@ -41,6 +39,11 @@ const TABBABLE_SELECTOR = `
  *   [aria-hidden="true"]
  * ))
  * ```
+ *
+ * Moving the pointer over an item focuses it and makes it the menu's tab stop, the same as the
+ * arrow keys, so the pointer and the keyboard never highlight two different items. This only
+ * happens while the menu is an open popover or already holds focus, so an inline menu never
+ * pulls focus away from elsewhere on the page.
  *
  * A menu can be opened one of two ways:
  *
@@ -100,7 +103,7 @@ const TABBABLE_SELECTOR = `
  * its anchor. Defaults to `"end start"` — below the anchor, inline-start edges aligned.
  */
 @customElement("use-menu")
-export class UseMenu extends LitElement {
+export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") {
   #tabbables: HTMLElement[] = [];
 
   static shadowRootOptions = {
@@ -109,11 +112,9 @@ export class UseMenu extends LitElement {
   };
 
   #id: string;
-  #internals: ElementInternals;
   #itemLabels: string[] = [];
   #invokers: HTMLElement[] = [];
   #activeInvoker: HTMLElement | null = null;
-  #anchorController: AnchorController;
   trigger: HTMLButtonElement | null = null;
 
   @property({ type: Boolean, reflect: true })
@@ -122,27 +123,19 @@ export class UseMenu extends LitElement {
   }
 
   get disabled() {
-    return this.#internals.states.has("disabled");
+    return this.internals.states.has("disabled");
   }
 
   @property()
   label!: string;
 
-  @property({ type: String, reflect: true })
-  anchortarget?: string;
-
-  @property({ type: String, reflect: true })
-  anchoralign: string = "end start";
-
   constructor() {
     super();
     this.#id = createId();
-    this.#internals = this.attachInternals();
-    this.#anchorController = new AnchorController(this, this.#internals, "--usewc-menu");
     this.#initializeTabbables();
 
     if (this.hasAttribute("disabled")) {
-      this.#internals.states.add("disabled");
+      this.internals.states.add("disabled");
     }
   }
 
@@ -163,30 +156,21 @@ export class UseMenu extends LitElement {
       this.setAttribute("popover", "auto");
     }
 
-    this.#anchorController.anchorElement = this.#resolveAnchorElement();
+    this.updateAnchor();
     this.addEventListener("toggle", this.#handleToggle as EventListener);
     this.addEventListener("keydown", this.#handleMenuKeyDown);
+    this.addEventListener("pointermove", this.#handlePointerMove);
   }
 
   disconnectedCallback() {
     this.removeEventListener("toggle", this.#handleToggle as EventListener);
     this.removeEventListener("keydown", this.#handleMenuKeyDown);
+    this.removeEventListener("pointermove", this.#handlePointerMove);
     this.#detachInvokers();
     super.disconnectedCallback();
   }
 
-  updated(changed: PropertyValues<this>) {
-    if (changed.has("anchortarget")) {
-      this.#anchorController.anchorElement = this.#resolveAnchorElement();
-    }
-  }
-
-  #resolveAnchorElement(): Element | null {
-    if (this.anchortarget) {
-      const root = this.getRootNode() as Document | ShadowRoot;
-      return root.getElementById(this.anchortarget);
-    }
-
+  protected defaultAnchorElement(): Element | null {
     const invoker = this.#activeInvoker ?? this.#invokers[0];
     if (invoker) {
       return invoker;
@@ -224,9 +208,9 @@ export class UseMenu extends LitElement {
     });
 
     if (this.#invokers.some((invoker) => this.#isNestedInvoker(invoker))) {
-      this.#internals.states.add("nested");
+      this.internals.states.add("nested");
     } else {
-      this.#internals.states.delete("nested");
+      this.internals.states.delete("nested");
     }
   }
 
@@ -239,7 +223,7 @@ export class UseMenu extends LitElement {
 
   #handleInvokerActivate = (event: Event) => {
     this.#activeInvoker = event.currentTarget as HTMLElement;
-    this.#anchorController.anchorElement = this.#resolveAnchorElement();
+    this.updateAnchor();
   };
 
   #isNestedInvoker(invoker: HTMLElement) {
@@ -254,7 +238,7 @@ export class UseMenu extends LitElement {
     if (!this.matches(":popover-open") && opensKeys.includes(event.key)) {
       event.preventDefault();
       this.#activeInvoker = invoker;
-      this.#anchorController.anchorElement = this.#resolveAnchorElement();
+      this.updateAnchor();
       this.showPopover();
     }
   };
@@ -300,10 +284,10 @@ export class UseMenu extends LitElement {
     await this.updateComplete;
 
     if (disabled) {
-      this.#internals.states.add("disabled");
+      this.internals.states.add("disabled");
       this.#invokers.forEach((invoker) => invoker.setAttribute("disabled", "disabled"));
     } else {
-      this.#internals.states.delete("disabled");
+      this.internals.states.delete("disabled");
       this.#invokers.forEach((invoker) => invoker.removeAttribute("disabled"));
     }
   }
@@ -354,7 +338,7 @@ export class UseMenu extends LitElement {
 
   #handleMenuKeyDown = (event: KeyboardEvent) => {
     const isPopover = this.hasAttribute("popover");
-    const isNested = this.#internals.states.has("nested");
+    const isNested = this.internals.states.has("nested");
 
     if (isPopover && isNested && event.key === "ArrowLeft") {
       this.hidePopover();
@@ -414,9 +398,31 @@ export class UseMenu extends LitElement {
     }
 
     if (moveTo) {
-      moveTo.focus();
-      moveTo.setAttribute("tabindex", "0");
-      options[activeIndex]?.setAttribute("tabindex", "-1");
+      this.#moveFocusTo(moveTo);
+    }
+  };
+
+  #moveFocusTo(item: HTMLElement, options?: FocusOptions) {
+    item.focus(options);
+    item.setAttribute("tabindex", "0");
+    this.#tabbables
+      .filter((option) => option !== item)
+      .forEach((option) => option.setAttribute("tabindex", "-1"));
+  }
+
+  #handlePointerMove = (event: PointerEvent) => {
+    if (
+      this.disabled ||
+      !(this.matches(":popover-open") || this.contains(document.activeElement))
+    ) {
+      return;
+    }
+
+    const target = event.target as Node;
+    const item = this.#tabbables.find((option) => option === target || option.contains(target));
+
+    if (item && item !== document.activeElement) {
+      this.#moveFocusTo(item, { focusVisible: false });
     }
   };
 
@@ -438,27 +444,28 @@ export class UseMenu extends LitElement {
    *
    * @link https://github.com/w3c/csswg-drafts/issues/6867
    */
-  static styles = css`
-    :host(:state(disabled)) {
-      pointer-events: none;
-    }
+  static styles = [
+    super.styles,
+    css`
+      :host(:state(disabled)) {
+        pointer-events: none;
+      }
 
-    ${anchorPositioningStyles(":popover-open")}
+      :host(:popover-open) [part="menu"] {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+      }
 
-    :host(:popover-open) [part="menu"] {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-    }
+      ::slotted(hr) {
+        margin-inline: 0;
+      }
 
-    ::slotted(hr) {
-      margin-inline: 0;
-    }
-
-    ::slotted([role="group"]) {
-      display: contents;
-    }
-  `;
+      ::slotted([role="group"]) {
+        display: contents;
+      }
+    `,
+  ];
 }
 
 declare global {

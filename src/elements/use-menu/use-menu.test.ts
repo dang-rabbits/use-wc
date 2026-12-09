@@ -552,4 +552,77 @@ describe("use-menu", () => {
       expect(getComputedStyle(menu).boxShadow).not.toBe("none");
     });
   });
+
+  describe("hover", () => {
+    function renderMenu() {
+      render(html`
+        <button id="hover-trigger" popovertarget="hover-menu">Menu</button>
+        <use-menu id="hover-menu" aria-label="Menu">
+          <button role="menuitem">menu item 1</button>
+          <button role="menuitem" disabled>disabled item</button>
+          <button role="menuitem">menu item 3</button>
+        </use-menu>
+      `);
+
+      const trigger = document.getElementById("hover-trigger") as HTMLButtonElement;
+      const menu = document.getElementById("hover-menu") as UseMenu;
+      const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+      return { trigger, menu, items };
+    }
+
+    it("focuses the hovered item and makes it the only tab stop", async () => {
+      const { trigger, menu, items } = renderMenu();
+      await menu.updateComplete;
+
+      await userEvent.click(trigger);
+      await waitForOpenState(menu, true);
+      await userEvent.hover(items[2]);
+
+      expect(document.activeElement).toBe(items[2]);
+      expect(items[2].getAttribute("tabindex")).toBe("0");
+      expect(items[0].getAttribute("tabindex")).toBe("-1");
+    });
+
+    it("continues keyboard navigation from the hovered item", async () => {
+      const { trigger, menu, items } = renderMenu();
+      await menu.updateComplete;
+
+      await userEvent.click(trigger);
+      await waitForOpenState(menu, true);
+      await userEvent.hover(items[2]);
+      await userEvent.keyboard("{ArrowUp}");
+
+      expect(document.activeElement).toBe(items[0]);
+    });
+
+    it("skips disabled items", async () => {
+      const { trigger, menu, items } = renderMenu();
+      await menu.updateComplete;
+
+      await userEvent.click(trigger);
+      await waitForOpenState(menu, true);
+      await userEvent.hover(items[1], { force: true });
+
+      expect(document.activeElement).toBe(items[0]);
+    });
+
+    it("doesn't pull focus into an inline menu that doesn't hold it", async () => {
+      render(html`
+        <input id="elsewhere" />
+        <use-menu aria-label="Menu">
+          <button role="menuitem">menu item 1</button>
+          <button role="menuitem">menu item 2</button>
+        </use-menu>
+      `);
+
+      const input = document.getElementById("elsewhere") as HTMLInputElement;
+      const menu = document.querySelector("use-menu") as UseMenu;
+      await menu.updateComplete;
+
+      input.focus();
+      await userEvent.hover(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')[1]);
+
+      expect(document.activeElement).toBe(input);
+    });
+  });
 });
