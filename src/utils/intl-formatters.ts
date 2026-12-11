@@ -12,6 +12,7 @@ export type DurationUnit =
 
 export interface DurationFormatOptions {
   style?: "long" | "short" | "narrow" | "digital";
+  secondsDisplay?: "auto" | "always";
 }
 
 export interface DurationFormatPart {

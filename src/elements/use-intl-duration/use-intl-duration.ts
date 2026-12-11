@@ -5,8 +5,10 @@ import { UseLocaleElement } from "../use-locale-element/use-locale-element";
 import { durationFormat, type DurationFormatOptions } from "../../utils/intl-formatters";
 
 type DurationStyle = NonNullable<DurationFormatOptions["style"]>;
+type SecondsDisplay = NonNullable<DurationFormatOptions["secondsDisplay"]>;
 
 const DURATION_STYLES: DurationStyle[] = ["long", "short", "narrow", "digital"];
+const SECONDS_DISPLAYS: SecondsDisplay[] = ["auto", "always"];
 
 /**
  * Displays a localized, human-readable length of time using
@@ -21,6 +23,13 @@ const DURATION_STYLES: DurationStyle[] = ["long", "short", "narrow", "digital"];
  * - `narrow` → `42h 30m`
  * - `digital` → `42:30:00`
  *
+ * Set `secondsdisplay` to control whether zero seconds are shown (see
+ * [`secondsDisplay`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DurationFormat/DurationFormat#secondsdisplay)):
+ * - `auto` hides seconds when they're zero, so `PT1H5M` in the `digital` style reads `1:05`
+ * - `always` shows them, so the same value reads `1:05:00`
+ *
+ * When it isn't set, `digital` always shows seconds and the other styles hide them at zero.
+ *
  * Units are shown as given rather than balanced, so `PT25H` stays `25 hr` instead of becoming a
  * day and an hour. Where `Intl.DurationFormat` isn't supported, the ISO 8601 value is shown as is.
  *
@@ -33,6 +42,7 @@ const DURATION_STYLES: DurationStyle[] = ["long", "short", "narrow", "digital"];
  *
  * @attr {string} value - ISO 8601 duration, e.g. `PT42H30M`
  * @attr {string} durationstyle - Format style: `long` | `short` | `narrow` | `digital`
+ * @attr {string} secondsdisplay - When to show seconds: `auto` | `always`. Each style has its own default.
  * @attr {string} lang - BCP 47 locale tag. Falls back to `<html lang>` if not set.
  */
 @customElement("use-intl-duration")
@@ -45,11 +55,18 @@ export class UseIntlDuration extends UseLocaleElement {
 
   @property({ type: String }) value?: string;
   @property({ type: String }) durationstyle?: string;
+  @property({ type: String }) secondsdisplay?: string;
 
   #resolveDurationStyle(): DurationStyle {
     return DURATION_STYLES.includes(this.durationstyle as DurationStyle)
       ? (this.durationstyle as DurationStyle)
       : "short";
+  }
+
+  #resolveSecondsDisplay(): SecondsDisplay | undefined {
+    return SECONDS_DISPLAYS.includes(this.secondsdisplay as SecondsDisplay)
+      ? (this.secondsdisplay as SecondsDisplay)
+      : undefined;
   }
 
   #computeFormatted(): { datetimeAttr: string; text: string } | null {
@@ -68,9 +85,10 @@ export class UseIntlDuration extends UseLocaleElement {
     try {
       return {
         datetimeAttr: value,
-        text: durationFormat(this.locale, { style: this.#resolveDurationStyle() }).format(
-          parsedDuration,
-        ),
+        text: durationFormat(this.locale, {
+          style: this.#resolveDurationStyle(),
+          secondsDisplay: this.#resolveSecondsDisplay(),
+        }).format(parsedDuration),
       };
     } catch {
       return { datetimeAttr: value, text: value };
