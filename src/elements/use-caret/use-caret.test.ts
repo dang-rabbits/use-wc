@@ -17,7 +17,7 @@ describe("use-caret", () => {
       <button popovertarget="menu">
         <use-caret>Menu</use-caret>
       </button>
-      <use-menu id="menu" aria-label="Menu">
+      <use-menu id="menu" popover aria-label="Menu">
         <button role="menuitem">menu item 1</button>
       </use-menu>
     `);
@@ -35,7 +35,7 @@ describe("use-caret", () => {
         <button role="menuitem" popovertarget="submenu">
           <use-caret>Submenu</use-caret>
         </button>
-        <use-menu id="submenu" aria-label="Submenu">
+        <use-menu id="submenu" popover aria-label="Submenu">
           <button role="menuitem">nested menu item 1</button>
         </use-menu>
       </use-menu>
@@ -56,7 +56,7 @@ describe("use-caret", () => {
           <span slot="icon" id="custom-icon">+</span>
         </use-caret>
       </button>
-      <use-menu id="menu" aria-label="Menu">
+      <use-menu id="menu" popover aria-label="Menu">
         <button role="menuitem">menu item 1</button>
       </use-menu>
     `);
@@ -79,7 +79,7 @@ describe("use-caret", () => {
         <button popovertarget="menu">
           <use-caret>Menu</use-caret>
         </button>
-        <use-menu id="menu" aria-label="Menu">
+        <use-menu id="menu" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
         </use-menu>
       `);
@@ -102,7 +102,7 @@ describe("use-caret", () => {
         <button popovertarget="menu">
           <use-caret>Menu</use-caret>
         </button>
-        <use-menu id="menu" aria-label="Menu">
+        <use-menu id="menu" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
         </use-menu>
       `);
@@ -128,7 +128,7 @@ describe("use-caret", () => {
         <button popovertarget="menu">
           <use-caret>Menu</use-caret>
         </button>
-        <use-menu id="menu" aria-label="Menu">
+        <use-menu id="menu" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
         </use-menu>
       `);
@@ -152,11 +152,11 @@ describe("use-caret", () => {
         <button popovertarget="outer-menu">
           <use-caret>Menu</use-caret>
         </button>
-        <use-menu id="outer-menu" aria-label="Menu">
+        <use-menu id="outer-menu" popover aria-label="Menu">
           <button role="menuitem" popovertarget="inner-menu">
             <use-caret>Submenu</use-caret>
           </button>
-          <use-menu id="inner-menu" aria-label="Submenu">
+          <use-menu id="inner-menu" popover aria-label="Submenu">
             <button role="menuitem">nested menu item 1</button>
           </use-menu>
         </use-menu>
@@ -189,7 +189,7 @@ describe("use-caret", () => {
         <button popovertarget="menu">
           <use-caret>Menu</use-caret>
         </button>
-        <use-menu id="menu" aria-label="Menu">
+        <use-menu id="menu" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
         </use-menu>
       `);
@@ -210,7 +210,7 @@ describe("use-caret", () => {
         <button id="themed-trigger" popovertarget="themed-menu">
           <use-caret>Menu</use-caret>
         </button>
-        <use-menu id="themed-menu" aria-label="Menu">
+        <use-menu id="themed-menu" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
         </use-menu>
       `);
@@ -232,7 +232,7 @@ describe("use-caret", () => {
         <button id="themed-trigger-2" popovertarget="themed-menu-2">
           <use-caret>Menu</use-caret>
         </button>
-        <use-menu id="themed-menu-2" aria-label="Menu">
+        <use-menu id="themed-menu-2" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
         </use-menu>
       `);

@@ -49,7 +49,7 @@ export const Theme: Story = {
       <button id="use-menu-theme-trigger" popovertarget="use-menu-theme-popover">
         <use-caret>Menu</use-caret>
       </button>
-      <use-menu id="use-menu-theme-popover" aria-label="Menu">
+      <use-menu id="use-menu-theme-popover" popover aria-label="Menu">
         <div role="group" aria-label="File">
           <button role="menuitem">
             Open&hellip;
@@ -62,7 +62,7 @@ export const Theme: Story = {
           >
             <use-caret>Open recent</use-caret>
           </button>
-          <use-menu id="use-menu-theme-submenu" aria-label="Open recent">
+          <use-menu id="use-menu-theme-submenu" popover aria-label="Open recent">
             <a href="#" role="menuitem">Final draft.docx</a>
             <a href="#" role="menuitem">Rough draft.docx</a>
           </use-menu>
@@ -294,11 +294,9 @@ export const CustomStyles: Story = {
 };
 
 /**
- * `popover` self-applies once `use-menu` discovers a `[popovertarget]` invoker or sees
- * `anchortarget` set, so it's redundant to set by hand in either of those cases. It's still
- * needed for the one case auto-apply can't cover: opening the menu from plain JS
- * (`menu.showPopover()`) with no `[popovertarget]` invoker anywhere for `use-menu` to discover.
- * With no invoker to anchor to either, `use-menu` falls back to its previous sibling in markup —
+ * A popover menu can also be opened from plain JS (`menu.showPopover()`), with no
+ * `[popovertarget]` invoker anywhere for `use-menu` to discover. With no invoker to anchor to,
+ * `use-menu` falls back to its previous sibling in markup —
  * the button here, kept immediately before it for that reason.
  */
 export const ManualPopover: Story = {
@@ -323,15 +321,15 @@ export const ManualPopover: Story = {
 
 /**
  * A plain `<button popovertarget="…">` owned entirely by the consumer, with `use-caret`
- * supplying only the caret. `use-menu` applies `popover` and anchor positioning to itself once it
- * notices the invoker — `anchortarget` isn't needed with a single invoker like this one.
+ * supplying only the caret. With `popover` set, `use-menu` anchors itself to the invoker it
+ * discovers — `anchortarget` isn't needed with a single invoker like this one.
  */
 export const AnchoredToInvoker: Story = {
   render: () => html`
     <button id="anchored-trigger" popovertarget="anchored-menu">
       <use-caret>Menu</use-caret>
     </button>
-    <use-menu id="anchored-menu" aria-label="Menu">
+    <use-menu id="anchored-menu" popover aria-label="Menu">
       <button role="menuitem">menu item 1</button>
       <button role="menuitem">menu item 2</button>
       <button role="menuitem">menu item 3</button>
@@ -374,6 +372,7 @@ export const AnchorAlignments: Story = {
             </button>
             <use-menu
               id="align-${anchoralign.replace(" ", "-")}-menu"
+              popover
               aria-label="Menu"
               anchoralign=${anchoralign}
             >
@@ -404,7 +403,7 @@ export const IconOnlyAnchoredTrigger: Story = {
         <rect y="20" width="24" height="2" fill="currentColor" />
       </svg>
     </button>
-    <use-menu id="icon-only-menu" aria-label="Menu">
+    <use-menu id="icon-only-menu" popover aria-label="Menu">
       <button role="menuitem">menu item 1</button>
       <button role="menuitem">menu item 2</button>
       <button role="menuitem">menu item 3</button>
@@ -417,13 +416,13 @@ export const NestedSubmenu: Story = {
     <button id="nested-trigger" popovertarget="nested-outer-menu">
       <use-caret>Menu</use-caret>
     </button>
-    <use-menu id="nested-outer-menu" aria-label="Menu">
+    <use-menu id="nested-outer-menu" popover aria-label="Menu">
       <button role="menuitem">menu item 1</button>
       <button role="menuitem">menu item 2</button>
       <button role="menuitem" popovertarget="nested-inner-menu">
         <use-caret>Submenu</use-caret>
       </button>
-      <use-menu id="nested-inner-menu" aria-label="Submenu">
+      <use-menu id="nested-inner-menu" popover aria-label="Submenu">
         <button role="menuitem">nested menu item 1</button>
         <button role="menuitem">nested menu item 2</button>
         <button role="menuitem">nested menu item 3</button>
@@ -444,7 +443,7 @@ export const MultipleInvokers: Story = {
       <button id="pinned-anchor" popovertarget="shared-menu">Middle (anchor)</button>
       <button popovertarget="shared-menu">Right</button>
     </div>
-    <use-menu id="shared-menu" aria-label="Menu" anchortarget="pinned-anchor">
+    <use-menu id="shared-menu" popover aria-label="Menu" anchortarget="pinned-anchor">
       <button role="menuitem">menu item 1</button>
       <button role="menuitem">menu item 2</button>
       <button role="menuitem">menu item 3</button>
@@ -457,7 +456,7 @@ export const AnchoredCheckboxSelect: Story = {
     <button id="anchored-checkbox-trigger" popovertarget="anchored-checkbox-menu">
       <use-caret>Checkbox options</use-caret>
     </button>
-    <use-menu id="anchored-checkbox-menu" aria-label="Checkbox options">
+    <use-menu id="anchored-checkbox-menu" popover aria-label="Checkbox options">
       <button role="menuitemcheckbox" aria-checked="true" type="button">option 1</button>
       <button role="menuitemcheckbox" aria-checked="false" type="button">option 2</button>
       <button role="menuitemcheckbox" aria-checked="false" type="button">option 3</button>

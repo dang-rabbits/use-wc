@@ -35,6 +35,9 @@ export declare class AnchoredPopoverElementInterface {
  * `updateAnchor()` whenever that element changes. The anchor is resolved on the first update, and
  * `anchortarget` changes are picked up on their own.
  *
+ * It only anchors while the element has the `popover` attribute, since an element in the page flow
+ * has nothing to position. Adding or removing `popover` attaches or detaches the anchor.
+ *
  * The mixin attaches the element's `ElementInternals`, since `AnchorController` sets the
  * `anchored` custom state through them and an element can attach them only once. The element
  * uses `this.internals` instead of calling `attachInternals()` itself.
@@ -65,6 +68,11 @@ export function AnchoredPopoverElement<Base extends Constructor<LitElement>>(
     @property({ type: String, reflect: true })
     anchoralign: string = "end start";
 
+    static get observedAttributes(): string[] {
+      const inherited = Reflect.get(superClass, "observedAttributes", this) as string[];
+      return [...inherited, "popover"];
+    }
+
     protected readonly internals: ElementInternals;
     #anchorController: AnchorController;
     #anchorResolved = false;
@@ -73,6 +81,16 @@ export function AnchoredPopoverElement<Base extends Constructor<LitElement>>(
       super(...args);
       this.internals = this.attachInternals();
       this.#anchorController = new AnchorController(this, this.internals, namePrefix);
+    }
+
+    attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
+      super.attributeChangedCallback(name, oldValue, newValue);
+
+      const popoverToggled = name === "popover" && (oldValue === null) !== (newValue === null);
+
+      if (popoverToggled && this.isConnected) {
+        this.updateAnchor();
+      }
     }
 
     protected defaultAnchorElement(): Element | null {
@@ -93,6 +111,10 @@ export function AnchoredPopoverElement<Base extends Constructor<LitElement>>(
     }
 
     #resolveAnchorElement(): Element | null {
+      if (!this.hasAttribute("popover")) {
+        return null;
+      }
+
       if (this.anchortarget) {
         const root = this.getRootNode() as Document | ShadowRoot;
         return root.getElementById(this.anchortarget);

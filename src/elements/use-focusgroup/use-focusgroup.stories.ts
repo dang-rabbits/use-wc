@@ -106,7 +106,7 @@ export const Toolbar: Story = {
         <button type="button" popovertarget="toolbar-font-menu">
           <use-caret>font</use-caret>
         </button>
-        <use-menu id="toolbar-font-menu" aria-label="font">
+        <use-menu id="toolbar-font-menu" popover aria-label="font">
           <button type="button" role="menuitem">Arial</button>
           <button type="button" role="menuitem">Times New Roman</button>
           <button type="button" role="menuitem">Courier New</button>
@@ -145,13 +145,13 @@ export const WithMenus: Story = {
       <button type="button" popovertarget="with-menus-font-menu">
         <use-caret>font</use-caret>
       </button>
-      <use-menu id="with-menus-font-menu" aria-label="font">
+      <use-menu id="with-menus-font-menu" popover aria-label="font">
         <button type="button" role="menuitem">Arial</button>
         <button type="button" role="menuitem">Times New Roman</button>
         <button type="button" role="menuitem" popovertarget="with-menus-size-menu">
           <use-caret>size</use-caret>
         </button>
-        <use-menu id="with-menus-size-menu" aria-label="size">
+        <use-menu id="with-menus-size-menu" popover aria-label="size">
           <button type="button" role="menuitem">small</button>
           <button type="button" role="menuitem">medium</button>
           <button type="button" role="menuitem">large</button>
@@ -161,7 +161,7 @@ export const WithMenus: Story = {
       <button type="button" popovertarget="with-menus-insert-menu">
         <use-caret>insert</use-caret>
       </button>
-      <use-menu id="with-menus-insert-menu" aria-label="insert">
+      <use-menu id="with-menus-insert-menu" popover aria-label="insert">
         <button type="button" role="menuitem">link</button>
         <button type="button" role="menuitem">image</button>
         <button type="button" role="menuitem">table</button>

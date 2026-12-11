@@ -1,4 +1,4 @@
-import { expect, describe, it } from "vite-plus/test";
+import { afterEach, expect, describe, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-lit";
 import { html } from "lit";
@@ -40,13 +40,27 @@ function settle() {
 }
 
 describe("use-menu", () => {
+  it("doesn't anchor an inline menu to its previous sibling", async () => {
+    render(html`
+      <button id="sibling">Sibling</button>
+      <use-menu aria-label="Inline"><button role="menuitem">First</button></use-menu>
+    `);
+
+    const sibling = document.getElementById("sibling") as HTMLElement;
+    const menu = document.querySelector("use-menu") as UseMenu;
+    await menu.updateComplete;
+
+    expect(sibling.style.getPropertyValue("anchor-name")).toBe("");
+    expect(menu.style.getPropertyValue("position-anchor")).toBe("");
+  });
+
   describe("anchored to an invoker", () => {
     function renderAnchored() {
       render(html`
         <button id="trigger" popovertarget="anchored-menu">
           <use-caret>Menu</use-caret>
         </button>
-        <use-menu id="anchored-menu" aria-label="Menu">
+        <use-menu id="anchored-menu" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
           <button role="menuitem">menu item 2</button>
           <button role="menuitem" menu-item="keep-open">keep open item</button>
@@ -58,17 +72,42 @@ describe("use-menu", () => {
       return { trigger, menu };
     }
 
-    it("applies popover to itself once it notices an invoker", async () => {
-      const { menu } = renderAnchored();
-      await menu.updateComplete;
+    describe("without popover", () => {
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
 
-      expect(menu.getAttribute("popover")).toBe("auto");
+      it("stays in the page flow and warns that its invoker can't open it", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        render(html`
+          <button id="flow-trigger" popovertarget="flow-menu">Menu</button>
+          <use-menu id="flow-menu" aria-label="Menu" anchortarget="flow-trigger">
+            <button role="menuitem">menu item 1</button>
+          </use-menu>
+        `);
+
+        const menu = document.getElementById("flow-menu") as UseMenu;
+        await menu.updateComplete;
+
+        expect(menu.hasAttribute("popover")).toBe(false);
+        expect(menu.matches(":state(anchored)")).toBe(false);
+        expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("flow-menu"), menu);
+      });
+
+      it("doesn't warn when the menu has popover", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { menu } = renderAnchored();
+        await menu.updateComplete;
+
+        expect(warn).not.toHaveBeenCalled();
+      });
     });
 
     it("assigns the sole invoker an id and anchors to it even when the markup didn't set one", async () => {
       render(html`
         <button popovertarget="id-less-menu">Open</button>
-        <use-menu id="id-less-menu" aria-label="Menu">
+        <use-menu id="id-less-menu" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
         </use-menu>
       `);
@@ -92,7 +131,7 @@ describe("use-menu", () => {
       render(html`
         <button id="left" popovertarget="shared-menu">Left</button>
         <button id="right" popovertarget="shared-menu">Right</button>
-        <use-menu id="shared-menu" aria-label="Menu">
+        <use-menu id="shared-menu" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
         </use-menu>
       `);
@@ -195,12 +234,12 @@ describe("use-menu", () => {
         <button id="outer-trigger" popovertarget="outer-menu">
           <use-caret>Menu</use-caret>
         </button>
-        <use-menu id="outer-menu" aria-label="Menu">
+        <use-menu id="outer-menu" popover aria-label="Menu">
           <button role="menuitem">item 1</button>
           <button role="menuitem" popovertarget="inner-menu">
             <use-caret>Submenu</use-caret>
           </button>
-          <use-menu id="inner-menu" aria-label="Submenu">
+          <use-menu id="inner-menu" popover aria-label="Submenu">
             <button role="menuitem">nested 1</button>
             <button role="menuitem">nested 2</button>
           </use-menu>
@@ -233,7 +272,7 @@ describe("use-menu", () => {
         <div>
           <button id="anchor-target">Left</button>
           <button id="other-invoker" popovertarget="pinned-menu">Right</button>
-          <use-menu id="pinned-menu" aria-label="Menu" anchortarget="anchor-target">
+          <use-menu id="pinned-menu" popover aria-label="Menu" anchortarget="anchor-target">
             <button role="menuitem">menu item 1</button>
           </use-menu>
         </div>
@@ -255,7 +294,7 @@ describe("use-menu", () => {
         <div>
           <button id="pin-anchor">Anchor</button>
           <button id="pin-invoker" popovertarget="pin-menu">Open</button>
-          <use-menu id="pin-menu" aria-label="Menu" anchortarget="pin-anchor">
+          <use-menu id="pin-menu" popover aria-label="Menu" anchortarget="pin-anchor">
             <button role="menuitem">menu item 1</button>
           </use-menu>
         </div>
@@ -288,7 +327,12 @@ describe("use-menu", () => {
             <button id="align-trigger" popovertarget="align-menu">
               <use-caret>Menu</use-caret>
             </button>
-            <use-menu id="align-menu" aria-label="Menu" anchoralign=${anchoralign ?? "end start"}>
+            <use-menu
+              id="align-menu"
+              popover
+              aria-label="Menu"
+              anchoralign=${anchoralign ?? "end start"}
+            >
               <button role="menuitem">menu item 1</button>
               <button role="menuitem">menu item 2</button>
             </use-menu>
@@ -400,7 +444,7 @@ describe("use-menu", () => {
           <button id="escaped-trigger" popovertarget="escaped-menu">
             <use-caret>Menu</use-caret>
           </button>
-          <use-menu id="escaped-menu" aria-label="Menu">
+          <use-menu id="escaped-menu" popover aria-label="Menu">
             <button role="menuitem">menu item 1</button>
           </use-menu>
         </use-theme-escape>
@@ -506,7 +550,7 @@ describe("use-menu", () => {
       render(html`
         <use-layout direction="row" align="center">
           <button id="group-trigger" popovertarget="group-menu">Menu</button>
-          <use-menu id="group-menu" aria-label="Menu">
+          <use-menu id="group-menu" popover aria-label="Menu">
             <div role="group" aria-label="Organizations">
               <button role="menuitem">menu item 1</button>
             </div>
@@ -521,7 +565,7 @@ describe("use-menu", () => {
       render(html`
         <div style="text-align: center">
           <button id="group-trigger" popovertarget="group-menu">Menu</button>
-          <use-menu id="group-menu" aria-label="Menu">
+          <use-menu id="group-menu" popover aria-label="Menu">
             <div role="group" aria-label="Organizations">
               <button role="menuitem">menu item 1</button>
             </div>
@@ -537,7 +581,7 @@ describe("use-menu", () => {
     it("carries a drop shadow while open", async () => {
       render(html`
         <button id="shadow-trigger" popovertarget="shadow-menu">Menu</button>
-        <use-menu id="shadow-menu" aria-label="Menu">
+        <use-menu id="shadow-menu" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
         </use-menu>
       `);
@@ -557,7 +601,7 @@ describe("use-menu", () => {
     function renderMenu() {
       render(html`
         <button id="hover-trigger" popovertarget="hover-menu">Menu</button>
-        <use-menu id="hover-menu" aria-label="Menu">
+        <use-menu id="hover-menu" popover aria-label="Menu">
           <button role="menuitem">menu item 1</button>
           <button role="menuitem" disabled>disabled item</button>
           <button role="menuitem">menu item 3</button>

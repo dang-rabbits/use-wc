@@ -76,6 +76,33 @@ describe("AnchoredPopoverElement", () => {
     expect(anchorNameOf(second)).toContain("--test-anchored-popover");
   });
 
+  it("anchors only while it has the popover attribute", async () => {
+    render(html`
+      <button id="fallback">Fallback</button>
+      <test-anchored-popover>Popup</test-anchored-popover>
+    `);
+
+    const popup = document.querySelector("test-anchored-popover") as TestAnchoredPopover;
+    const fallback = document.getElementById("fallback") as HTMLElement;
+    await popup.updateComplete;
+
+    expect(popup.anchoredState).toBe(false);
+    expect(anchorNameOf(fallback)).toBe("none");
+    expect(popup.style.getPropertyValue("position-anchor")).toBe("");
+
+    popup.setAttribute("popover", "");
+
+    expect(popup.anchoredState).toBe(true);
+    expect(anchorNameOf(fallback)).toContain("--test-anchored-popover");
+    expect(popup.style.getPropertyValue("position-anchor")).toBe(anchorNameOf(fallback));
+
+    popup.removeAttribute("popover");
+
+    expect(popup.anchoredState).toBe(false);
+    expect(anchorNameOf(fallback)).toBe("none");
+    expect(popup.style.getPropertyValue("position-anchor")).toBe("");
+  });
+
   it("reflects anchoralign with an end start default and keeps subclass styles", async () => {
     render(html`
       <button>Anchor</button>

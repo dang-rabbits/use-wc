@@ -497,4 +497,48 @@ describe("use-datalist", () => {
     await userEvent.keyboard("{Escape}");
     expect(input.getAttribute("aria-expanded")).toBe("true");
   });
+
+  it("anchors to its input only while it has the popover attribute", async () => {
+    render(html`
+      <input id="search" list="search-list" aria-label="Search" />
+      <use-datalist id="search-list" aria-label="Results">
+        <use-option>Apple</use-option>
+      </use-datalist>
+    `);
+
+    const input = document.getElementById("search") as HTMLInputElement;
+    const datalist = document.querySelector("use-datalist") as UseDatalist;
+    await datalist.updateComplete;
+
+    expect(input.style.getPropertyValue("anchor-name")).toBe("");
+    expect(datalist.style.getPropertyValue("position-anchor")).toBe("");
+
+    datalist.setAttribute("popover", "");
+
+    const anchorName = input.style.getPropertyValue("anchor-name");
+    expect(anchorName).toContain("--usewc-datalist");
+    expect(datalist.style.getPropertyValue("position-anchor")).toBe(anchorName);
+
+    datalist.removeAttribute("popover");
+
+    expect(input.style.getPropertyValue("anchor-name")).toBe("");
+    expect(datalist.style.getPropertyValue("position-anchor")).toBe("");
+  });
+
+  it("anchors a popover list to anchortarget instead of its input", async () => {
+    render(html`
+      <div id="field"><input id="search" list="search-list" aria-label="Search" /></div>
+      <use-datalist id="search-list" popover anchortarget="field" aria-label="Results">
+        <use-option>Apple</use-option>
+      </use-datalist>
+    `);
+
+    const field = document.getElementById("field") as HTMLElement;
+    const input = document.getElementById("search") as HTMLInputElement;
+    const datalist = document.querySelector("use-datalist") as UseDatalist;
+    await datalist.updateComplete;
+
+    expect(field.style.getPropertyValue("anchor-name")).toContain("--usewc-datalist");
+    expect(input.style.getPropertyValue("anchor-name")).toBe("");
+  });
 });

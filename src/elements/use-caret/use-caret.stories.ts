@@ -21,7 +21,7 @@ const meta: Meta<UseCaret> = {
     <button id="use-caret-demo" popovertarget="use-caret-demo-menu">
       <use-caret>Menu</use-caret>
     </button>
-    <use-menu id="use-caret-demo-menu" aria-label="Menu">
+    <use-menu id="use-caret-demo-menu" popover aria-label="Menu">
       <button role="menuitem">menu item 1</button>
       <button role="menuitem">menu item 2</button>
       <button role="menuitem">menu item 3</button>
@@ -44,7 +44,7 @@ function themedTrigger(className: string, label: string) {
     <button id="${id}-trigger" class=${className} popovertarget="${id}-menu">
       <use-caret>${label}</use-caret>
     </button>
-    <use-menu id="${id}-menu" aria-label=${label}>
+    <use-menu id="${id}-menu" popover aria-label=${label}>
       <button role="menuitem">Open&hellip;</button>
       <button role="menuitem">Save</button>
     </use-menu>
@@ -79,7 +79,7 @@ export const CustomIconViaSlot: Story = {
         <span slot="icon" aria-hidden="true">＋</span>
       </use-caret>
     </button>
-    <use-menu id="use-caret-custom-icon-menu" aria-label="Menu">
+    <use-menu id="use-caret-custom-icon-menu" popover aria-label="Menu">
       <button role="menuitem">menu item 1</button>
       <button role="menuitem">menu item 2</button>
       <button role="menuitem">menu item 3</button>
@@ -122,7 +122,7 @@ export const GlobalDefaultCaretViaCustomIcon: Story = {
       <button id="use-caret-custom-icon-hook" popovertarget="use-caret-custom-icon-hook-menu">
         <use-caret>Menu</use-caret>
       </button>
-      <use-menu id="use-caret-custom-icon-hook-menu" aria-label="Menu">
+      <use-menu id="use-caret-custom-icon-hook-menu" popover aria-label="Menu">
         <button role="menuitem">menu item 1</button>
       </use-menu>
     `;
