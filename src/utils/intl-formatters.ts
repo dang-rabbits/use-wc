@@ -10,10 +10,9 @@ export type DurationUnit =
   | "seconds"
   | "milliseconds";
 
-export interface DurationFormatOptions {
+export type DurationFormatOptions = {
   style?: "long" | "short" | "narrow" | "digital";
-  secondsDisplay?: "auto" | "always";
-}
+} & Partial<Record<`${DurationUnit}Display`, "auto" | "always">>;
 
 export interface DurationFormatPart {
   type: string;

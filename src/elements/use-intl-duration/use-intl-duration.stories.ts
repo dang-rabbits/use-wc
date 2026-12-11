@@ -102,6 +102,15 @@ export const LargeTotals: Story = {
   `,
 };
 
+/** A zero duration shows the smallest unit given, so it's never blank. */
+export const ZeroDuration: Story = {
+  render: () => html`
+    <p><use-intl-duration value="PT0S" lang="en-US"></use-intl-duration></p>
+    <p><use-intl-duration value="PT0M" lang="en-US"></use-intl-duration></p>
+    <p><use-intl-duration value="PT0H0M" durationstyle="long" lang="en-US"></use-intl-duration></p>
+  `,
+};
+
 /** Unit labels, separators and digits follow the element's `lang`. */
 export const Localized: Story = {
   render: () => html`
