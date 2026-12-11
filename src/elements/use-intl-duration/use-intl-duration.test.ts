@@ -77,6 +77,120 @@ describe("use-intl-duration", () => {
     });
   });
 
+  describe("secondsdisplay", () => {
+    it("hides zero seconds in the digital style with auto", async () => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value="PT1H5M"
+          durationstyle="digital"
+          secondsdisplay="auto"
+          lang="en-US"
+        ></use-intl-duration>`,
+      );
+      expect(getTimeElement(element).textContent).toBe("1:05");
+    });
+
+    it("shows hours and minutes for a zero duration with auto", async () => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value="PT0M"
+          durationstyle="digital"
+          secondsdisplay="auto"
+          lang="en-US"
+        ></use-intl-duration>`,
+      );
+      expect(getTimeElement(element).textContent).toBe("0:00");
+    });
+
+    it("shows non-zero seconds with auto", async () => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value="PT1H5M30S"
+          durationstyle="digital"
+          secondsdisplay="auto"
+          lang="en-US"
+        ></use-intl-duration>`,
+      );
+      expect(getTimeElement(element).textContent).toBe("1:05:30");
+    });
+
+    it("uses the locale's separator with auto", async () => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value="PT1H5M"
+          durationstyle="digital"
+          secondsdisplay="auto"
+          lang="fi-FI"
+        ></use-intl-duration>`,
+      );
+      expect(getTimeElement(element).textContent).toBe("1.05");
+    });
+
+    it("shows zero seconds in the digital style with always", async () => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value="PT1H5M"
+          durationstyle="digital"
+          secondsdisplay="always"
+          lang="en-US"
+        ></use-intl-duration>`,
+      );
+      expect(getTimeElement(element).textContent).toBe("1:05:00");
+    });
+
+    it("shows zero seconds in the narrow style with always", async () => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value="PT1H5M"
+          durationstyle="narrow"
+          secondsdisplay="always"
+          lang="en-US"
+        ></use-intl-duration>`,
+      );
+      expect(getTimeElement(element).textContent).toBe("1h 5m 0s");
+    });
+
+    it("keeps the style's default when the value is unrecognized", async () => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value="PT1H5M"
+          durationstyle="digital"
+          secondsdisplay="never"
+          lang="en-US"
+        ></use-intl-duration>`,
+      );
+      expect(getTimeElement(element).textContent).toBe("1:05:00");
+    });
+
+    it("reformats when the value changes", async () => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value="PT1H5M"
+          durationstyle="digital"
+          secondsdisplay="auto"
+          lang="en-US"
+        ></use-intl-duration>`,
+      );
+      element.value = "PT1H6M";
+      await element.updateComplete;
+      expect(getTimeElement(element).textContent).toBe("1:06");
+    });
+
+    it("reformats when the attribute changes", async () => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value="PT1H5M"
+          durationstyle="digital"
+          secondsdisplay="auto"
+          lang="en-US"
+        ></use-intl-duration>`,
+      );
+      element.removeAttribute("secondsdisplay");
+      await element.updateComplete;
+      expect(getTimeElement(element).textContent).toBe("1:05:00");
+    });
+  });
+
   it("keeps hours past 24 as hours", async () => {
     const element = await renderDuration(
       html`<use-intl-duration value="PT25H" lang="en-US"></use-intl-duration>`,

@@ -43,6 +43,57 @@ export const DurationStyle: Story = {
   `,
 };
 
+/** `secondsdisplay="auto"` hides seconds when they're zero, so `digital` reads like a clock. `always` shows them. */
+export const SecondsDisplay: Story = {
+  render: () => html`
+    <p>
+      auto:
+      <use-intl-duration
+        value="PT1H5M"
+        durationstyle="digital"
+        secondsdisplay="auto"
+        lang="en-US"
+      ></use-intl-duration>
+    </p>
+    <p>
+      auto with seconds:
+      <use-intl-duration
+        value="PT1H5M30S"
+        durationstyle="digital"
+        secondsdisplay="auto"
+        lang="en-US"
+      ></use-intl-duration>
+    </p>
+    <p>
+      auto at zero:
+      <use-intl-duration
+        value="PT0M"
+        durationstyle="digital"
+        secondsdisplay="auto"
+        lang="en-US"
+      ></use-intl-duration>
+    </p>
+    <p>
+      auto in Finnish:
+      <use-intl-duration
+        value="PT1H5M"
+        durationstyle="digital"
+        secondsdisplay="auto"
+        lang="fi-FI"
+      ></use-intl-duration>
+    </p>
+    <p>
+      always:
+      <use-intl-duration
+        value="PT1H5M"
+        durationstyle="digital"
+        secondsdisplay="always"
+        lang="en-US"
+      ></use-intl-duration>
+    </p>
+  `,
+};
+
 /** Units are shown as given, so a total of logged time past 24 hours stays in hours. */
 export const LargeTotals: Story = {
   render: () => html`
