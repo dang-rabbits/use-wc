@@ -83,7 +83,7 @@ describe("menu", () => {
   it("drops a menu item's hover look once the keyboard moves past it", async () => {
     render(html`
       <button popovertarget="theme-menu">Menu</button>
-      <use-menu id="theme-menu" aria-label="Menu">
+      <use-menu id="theme-menu" popover aria-label="Menu">
         <button role="menuitem">First</button>
         <button role="menuitem">Second</button>
         <button role="menuitem">Third</button>

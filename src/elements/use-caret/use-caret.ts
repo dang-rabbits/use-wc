@@ -13,7 +13,7 @@ type HtmlTag = typeof html;
  * <button id="thing" popovertarget="thing-menu">
  *   <use-caret>Menu</use-caret>
  * </button>
- * <use-menu id="thing-menu" aria-label="Menu">
+ * <use-menu id="thing-menu" popover aria-label="Menu">
  *   <button role="menuitem">First thing</button>
  * </use-menu>
  * ```

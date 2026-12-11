@@ -18,7 +18,7 @@ import { customElement } from "lit/decorators.js";
  *     <use-caret></use-caret>
  *   </button>
  * </use-control-set>
- * <use-menu id="save-options" aria-label="More save options">
+ * <use-menu id="save-options" popover aria-label="More save options">
  *   <button role="menuitem">Save as&hellip;</button>
  * </use-menu>
  * ```

@@ -60,13 +60,13 @@ describe("use-focusgroup", () => {
           <button type="button" id="font" popovertarget="font-menu">
             <use-caret>font</use-caret>
           </button>
-          <use-menu id="font-menu" aria-label="font">
+          <use-menu id="font-menu" popover aria-label="font">
             <button type="button" role="menuitem">Arial</button>
             <button type="button" role="menuitem">Times New Roman</button>
             <button type="button" role="menuitem" popovertarget="size-menu">
               <use-caret>size</use-caret>
             </button>
-            <use-menu id="size-menu" aria-label="size">
+            <use-menu id="size-menu" popover aria-label="size">
               <button type="button" role="menuitem">small</button>
               <button type="button" role="menuitem">large</button>
             </use-menu>

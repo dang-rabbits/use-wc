@@ -42,7 +42,7 @@ export const SplitButton: Story = {
         <use-caret></use-caret>
       </button>
     </use-control-set>
-    <use-menu id="use-control-set-split-button-menu" aria-label="More save options">
+    <use-menu id="use-control-set-split-button-menu" popover aria-label="More save options">
       <button role="menuitem">Save as&hellip;</button>
       <button role="menuitem">Save a copy</button>
     </use-menu>
@@ -66,7 +66,11 @@ export const DangerSplitButton: Story = {
         <use-caret></use-caret>
       </button>
     </use-control-set>
-    <use-menu id="use-control-set-danger-split-button-menu" aria-label="More delete options">
+    <use-menu
+      id="use-control-set-danger-split-button-menu"
+      popover
+      aria-label="More delete options"
+    >
       <button role="menuitem">Delete permanently</button>
     </use-menu>
   `,

@@ -45,19 +45,20 @@ const TABBABLE_SELECTOR = `
  * happens while the menu is an open popover or already holds focus, so an inline menu never
  * pulls focus away from elsewhere on the page.
  *
- * A menu can be opened one of two ways:
+ * Without the native `popover` attribute, a menu sits in the page flow and is always showing. Set
+ * `popover` to make it a popup instead, which opens one of two ways:
  *
  * 1. **Anchored to an invoker**: point one or more `[popovertarget]` invokers at the menu's
- *    `id`, and `use-menu` applies `popover="auto"` itself, discovers the invokers, wires up
- *    `aria-haspopup`/`aria-expanded`, and anchors the open menu to whichever invoker actually
- *    opened it, using CSS anchor positioning — a stand-in until `referenceTarget` ships. This is
- *    always on, with a single invoker or many, no `anchortarget` needed:
+ *    `id`, and `use-menu` discovers the invokers, wires up `aria-haspopup`/`aria-expanded`, and
+ *    anchors the open menu to whichever invoker actually opened it, using CSS anchor positioning —
+ *    a stand-in until `referenceTarget` ships. This is always on, with a single invoker or many,
+ *    no `anchortarget` needed:
  *
  *    ```html
  *    <button id="thing" popovertarget="thing-menu">
  *      <use-caret>Menu</use-caret>
  *    </button>
- *    <use-menu id="thing-menu" aria-label="Menu">
+ *    <use-menu id="thing-menu" popover aria-label="Menu">
  *      <button role="menuitem">First thing</button>
  *    </use-menu>
  *    ```
@@ -75,18 +76,15 @@ const TABBABLE_SELECTOR = `
  *    <button popovertarget="shared-menu">Left</button>
  *    <button id="pinned" popovertarget="shared-menu">Middle (anchor)</button>
  *    <button popovertarget="shared-menu">Right</button>
- *    <use-menu id="shared-menu" aria-label="Menu" anchortarget="pinned">
+ *    <use-menu id="shared-menu" popover aria-label="Menu" anchortarget="pinned">
  *      <button role="menuitem">First thing</button>
  *    </use-menu>
  *    ```
  *
- * 2. **Standalone popover**: set `popover` on `<use-menu>` yourself — needed only when there's no
- *    `[popovertarget]` invoker anywhere for `use-menu` to discover, e.g. opening it from plain JS
- *    (`menu.showPopover()`). Setting `popover` by hand in the invoker case above is redundant,
- *    not wrong — auto-apply skips the attribute it finds already set, so both can coexist. With
- *    no invoker to anchor to, `use-menu` falls back to whatever element sits directly before it
- *    in markup — keep the trigger-then-menu adjacency every invoker-based usage already follows,
- *    or set `anchortarget` for anything else.
+ * 2. **From JavaScript**: with no `[popovertarget]` invoker anywhere for `use-menu` to discover,
+ *    call `menu.showPopover()`. With no invoker to anchor to, `use-menu` falls back to whatever
+ *    element sits directly before it in markup — keep the trigger-then-menu adjacency every
+ *    invoker-based usage already follows, or set `anchortarget` for anything else.
  *
  * Invokers are discovered once, when the menu connects to the DOM — they must already exist in
  * the document by then. An invoker's id must be set for `[popovertarget]` to resolve it, and
@@ -96,6 +94,8 @@ const TABBABLE_SELECTOR = `
  * @state nested `use-menu:state(nested)`: Set when the menu's invoker is itself a menu item
  * inside a parent `use-menu` — a submenu. Themed to open to the side of its trigger instead of
  * below it, and ArrowLeft closes it and returns focus to the parent item.
+ * @attr popover - The native attribute. Makes the menu a popup instead of always showing it in the
+ * page flow. Required for a `[popovertarget]` invoker to open it.
  * @attr anchortarget - Id of the element to anchor to, resolved in the menu's own tree. Falls
  * back to whichever discovered invoker opened the menu, or the menu's previous sibling when
  * there's no invoker at all, when unset.
@@ -151,15 +151,19 @@ export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") 
     }
 
     this.#discoverInvokers();
-
-    if (!this.hasAttribute("popover") && (this.anchortarget || this.#invokers.length > 0)) {
-      this.setAttribute("popover", "auto");
-    }
-
     this.updateAnchor();
     this.addEventListener("toggle", this.#handleToggle as EventListener);
     this.addEventListener("keydown", this.#handleMenuKeyDown);
     this.addEventListener("pointermove", this.#handlePointerMove);
+  }
+
+  firstUpdated() {
+    if (this.#invokers.length > 0 && !this.hasAttribute("popover")) {
+      console.warn(
+        `use-wc: <use-menu id="${this.id}"> has a [popovertarget] invoker but no popover attribute, so the invoker can't open it.`,
+        this,
+      );
+    }
   }
 
   disconnectedCallback() {
