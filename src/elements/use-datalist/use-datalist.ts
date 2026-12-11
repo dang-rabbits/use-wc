@@ -17,6 +17,9 @@ import type { UseOption } from "../use-option/use-option";
  * gets `role="combobox"`, `aria-autocomplete="list"`, `aria-controls`, `aria-expanded` and
  * `autocomplete="off"`, keeping any of those it already sets.
  *
+ * The datalist gets `tabindex="-1"` unless the page sets its own, so a list that scrolls doesn't
+ * become a tab stop of its own: Tab from the input moves on to the next control.
+ *
  * The input is found once, when the datalist connects, so it must already be in the document by
  * then, the same as `use-menu`'s `[popovertarget]` buttons.
  *
@@ -176,6 +179,10 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
 
     if (!this.hasAttribute("role")) {
       this.setAttribute("role", "listbox");
+    }
+
+    if (!this.hasAttribute("tabindex")) {
+      this.setAttribute("tabindex", "-1");
     }
 
     this.addEventListener("mousedown", this.#handleMouseDown);

@@ -1,7 +1,7 @@
 import { expect, describe, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-lit";
-import { html } from "lit";
+import { html, nothing } from "lit";
 
 import "./use-datalist";
 import "../use-option/use-option";
@@ -540,5 +540,73 @@ describe("use-datalist", () => {
 
     expect(field.style.getPropertyValue("anchor-name")).toContain("--usewc-datalist");
     expect(input.style.getPropertyValue("anchor-name")).toBe("");
+  });
+
+  describe("tab order", () => {
+    async function renderScrollingDatalist(popover: string | null, tabindex: string | null = null) {
+      render(html`
+        <input aria-label="Fruit" list="scrolling-fruits" />
+        <use-datalist
+          id="scrolling-fruits"
+          aria-label="Fruits"
+          popover=${popover ?? nothing}
+          tabindex=${tabindex ?? nothing}
+          style="max-block-size: 60px; overflow-y: auto"
+        >
+          ${Array.from({ length: 20 }, (_, index) => html`<use-option>Fruit ${index}</use-option>`)}
+        </use-datalist>
+        <button id="after-scrolling">After</button>
+      `);
+
+      const input = document.querySelector<HTMLInputElement>('input[list="scrolling-fruits"]')!;
+      const datalist = document.getElementById("scrolling-fruits") as UseDatalist;
+      await datalist.updateComplete;
+      return { input, datalist };
+    }
+
+    it("takes tabindex -1 when the page sets none", async () => {
+      const { datalist } = await renderScrollingDatalist(null);
+
+      expect(datalist.getAttribute("tabindex")).toBe("-1");
+    });
+
+    it("keeps a tabindex the page sets", async () => {
+      const { datalist } = await renderScrollingDatalist(null, "0");
+
+      expect(datalist.getAttribute("tabindex")).toBe("0");
+    });
+
+    it("skips a scrolling list without popover when tabbing from the input", async () => {
+      const { input, datalist } = await renderScrollingDatalist(null);
+      expect(datalist.scrollHeight).toBeGreaterThan(datalist.clientHeight);
+      input.focus();
+
+      await userEvent.keyboard("{Tab}");
+
+      expect(document.activeElement).toBe(document.getElementById("after-scrolling"));
+    });
+
+    it("skips a scrolling popover list when tabbing from the input", async () => {
+      const { input, datalist } = await renderScrollingDatalist("auto");
+      input.focus();
+
+      await userEvent.keyboard("{ArrowDown}");
+      await waitForOpenState(datalist, true);
+      expect(datalist.scrollHeight).toBeGreaterThan(datalist.clientHeight);
+      await userEvent.keyboard("{Tab}");
+
+      expect(document.activeElement).toBe(document.getElementById("after-scrolling"));
+    });
+
+    it("still picks a clicked option in a scrolling list and keeps focus in the input", async () => {
+      const { input, datalist } = await renderScrollingDatalist(null);
+      const option = datalist.options[1];
+      input.focus();
+
+      await userEvent.click(option);
+
+      expect(datalist.value).toBe("Fruit 1");
+      expect(document.activeElement).toBe(input);
+    });
   });
 });
