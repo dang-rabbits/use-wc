@@ -2,13 +2,37 @@ import { css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import * as duration from "duration-fns";
 import { UseLocaleElement } from "../use-locale-element/use-locale-element";
-import { durationFormat, type DurationFormatOptions } from "../../utils/intl-formatters";
+import {
+  durationFormat,
+  type DurationFormatOptions,
+  type DurationUnit,
+} from "../../utils/intl-formatters";
 
 type DurationStyle = NonNullable<DurationFormatOptions["style"]>;
 type SecondsDisplay = NonNullable<DurationFormatOptions["secondsDisplay"]>;
 
 const DURATION_STYLES: DurationStyle[] = ["long", "short", "narrow", "digital"];
 const SECONDS_DISPLAYS: SecondsDisplay[] = ["auto", "always"];
+
+const DATE_UNITS: Record<string, DurationUnit> = {
+  Y: "years",
+  M: "months",
+  W: "weeks",
+  D: "days",
+};
+
+const TIME_UNITS: Record<string, DurationUnit> = {
+  H: "hours",
+  M: "minutes",
+  S: "seconds",
+};
+
+function smallestUnit(value: string): DurationUnit {
+  const [dateSegment, timeSegment] = value.split("T");
+  return timeSegment
+    ? (TIME_UNITS[timeSegment.slice(-1)] ?? "seconds")
+    : (DATE_UNITS[dateSegment.slice(-1)] ?? "seconds");
+}
 
 /**
  * Displays a localized, human-readable length of time using
@@ -31,7 +55,8 @@ const SECONDS_DISPLAYS: SecondsDisplay[] = ["auto", "always"];
  * When it isn't set, `digital` always shows seconds and the other styles hide them at zero.
  *
  * Units are shown as given rather than balanced, so `PT25H` stays `25 hr` instead of becoming a
- * day and an hour. Where `Intl.DurationFormat` isn't supported, the ISO 8601 value is shown as is.
+ * day and an hour. A zero duration shows the smallest unit given, so `PT0H0M` is `0 min`. Where
+ * `Intl.DurationFormat` isn't supported, the ISO 8601 value is shown as is.
  *
  * Formats in the element's own `lang`, then `<html lang>`, then the browser's language. The
  * resolved locale is available as the read-only `locale` property.
@@ -69,6 +94,16 @@ export class UseIntlDuration extends UseLocaleElement {
       : undefined;
   }
 
+  #formatOptions(value: string, parsedDuration: duration.Duration): DurationFormatOptions {
+    const style = this.#resolveDurationStyle();
+    const secondsDisplay = this.#resolveSecondsDisplay();
+    const isZero = Object.values(parsedDuration).every((amount) => amount === 0);
+    if (!isZero || style === "digital" || secondsDisplay === "always") {
+      return { style, secondsDisplay };
+    }
+    return { style, secondsDisplay, [`${smallestUnit(value)}Display`]: "always" };
+  }
+
   #computeFormatted(): { datetimeAttr: string; text: string } | null {
     const value = this.value?.trim() ?? "";
     if (!value) return null;
@@ -85,10 +120,9 @@ export class UseIntlDuration extends UseLocaleElement {
     try {
       return {
         datetimeAttr: value,
-        text: durationFormat(this.locale, {
-          style: this.#resolveDurationStyle(),
-          secondsDisplay: this.#resolveSecondsDisplay(),
-        }).format(parsedDuration),
+        text: durationFormat(this.locale, this.#formatOptions(value, parsedDuration)).format(
+          parsedDuration,
+        ),
       };
     } catch {
       return { datetimeAttr: value, text: value };

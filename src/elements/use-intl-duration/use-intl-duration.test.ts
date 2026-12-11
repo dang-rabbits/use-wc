@@ -191,6 +191,61 @@ describe("use-intl-duration", () => {
     });
   });
 
+  describe("zero durations", () => {
+    it.each([
+      ["PT0S", "long", "0 seconds"],
+      ["PT0S", "short", "0 sec"],
+      ["PT0S", "narrow", "0s"],
+      ["PT0M", "long", "0 minutes"],
+      ["PT0M", "short", "0 min"],
+      ["PT0M", "narrow", "0m"],
+      ["PT0H0M", "long", "0 minutes"],
+      ["PT0H0M", "short", "0 min"],
+      ["PT0H0M", "narrow", "0m"],
+      ["-PT0M", "narrow", "0m"],
+      ["PT0.0S", "narrow", "0s"],
+      ["P0D", "long", "0 days"],
+      ["P0M", "long", "0 months"],
+      ["P0000-00-00T00:00:00", "long", "0 seconds"],
+      ["PT0S", "digital", "0:00:00"],
+      ["PT0M", "digital", "0:00:00"],
+      ["PT0H0M", "digital", "0:00:00"],
+    ])("formats %s in the %s style as %s", async (value, durationStyle, expected) => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value=${value}
+          durationstyle=${durationStyle}
+          lang="en-US"
+        ></use-intl-duration>`,
+      );
+      expect(getTimeElement(element).getAttribute("datetime")).toBe(value);
+      expect(getTimeElement(element).textContent).toBe(expected);
+    });
+
+    it("leaves zero units out of a non-zero duration", async () => {
+      const element = await renderDuration(
+        html`<use-intl-duration value="PT1H0M" lang="en-US"></use-intl-duration>`,
+      );
+      expect(getTimeElement(element).textContent).toBe("1 hr");
+    });
+
+    it.each([
+      ["PT0S", "auto", "0s"],
+      ["PT0M", "auto", "0m"],
+      ["PT0M", "always", "0s"],
+    ])("formats %s with secondsdisplay %s as %s", async (value, secondsDisplay, expected) => {
+      const element = await renderDuration(
+        html`<use-intl-duration
+          value=${value}
+          durationstyle="narrow"
+          secondsdisplay=${secondsDisplay}
+          lang="en-US"
+        ></use-intl-duration>`,
+      );
+      expect(getTimeElement(element).textContent).toBe(expected);
+    });
+  });
+
   it("keeps hours past 24 as hours", async () => {
     const element = await renderDuration(
       html`<use-intl-duration value="PT25H" lang="en-US"></use-intl-duration>`,
