@@ -106,10 +106,6 @@ export class UseBadge extends LitElement {
     super();
     this.#internals = this.attachInternals();
     this.#anchorController = new AnchorController(this, this.#internals, "--usewc-badge");
-
-    if (!this.id) {
-      this.id = createId();
-    }
   }
 
   /**
@@ -130,6 +126,7 @@ export class UseBadge extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this.#ensureId();
     this.#resolveAnchor();
   }
 
@@ -157,10 +154,18 @@ export class UseBadge extends LitElement {
     this.#attachDescribedBy(this.#anchorController.anchorElement);
   }
 
+  #ensureId() {
+    if (!this.id) {
+      this.id = createId();
+    }
+  }
+
   #attachDescribedBy(anchorElement: Element | null) {
     if (!(anchorElement instanceof HTMLElement) || this.#noAria) {
       return;
     }
+
+    this.#ensureId();
 
     const describedByIds = (anchorElement.getAttribute("aria-describedby") ?? "")
       .split(/\s+/)

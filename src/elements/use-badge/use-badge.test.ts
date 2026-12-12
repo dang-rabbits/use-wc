@@ -19,6 +19,30 @@ function positionAnchorOf(element: HTMLElement) {
 }
 
 describe("use-badge", () => {
+  it("can be created from script, getting an id once connected", async () => {
+    const badge = document.createElement("use-badge");
+
+    expect(badge).toBeInstanceOf(UseBadge);
+    expect(badge.hasAttribute("id")).toBe(false);
+
+    document.body.append(badge);
+    await badge.updateComplete;
+
+    expect(badge.id).not.toBe("");
+    badge.remove();
+  });
+
+  it("describes an anchor it's given from script before connecting", async () => {
+    render(html`<button id="script-anchor">Inbox</button>`);
+    const anchor = document.getElementById("script-anchor") as HTMLButtonElement;
+    const badge = document.createElement("use-badge");
+
+    badge.anchorElement = anchor;
+
+    expect(badge.id).not.toBe("");
+    expect(anchor.getAttribute("aria-describedby")).toBe(badge.id);
+  });
+
   describe("anchor wiring", () => {
     it("sets anchor-name on the target and position-anchor on itself", async () => {
       render(html`

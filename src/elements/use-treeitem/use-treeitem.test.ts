@@ -11,6 +11,29 @@ import "../../styles/tokens.css";
 import "../../styles/theme.css";
 
 describe("use-treeitem", () => {
+  it("can be created from script, getting an id once connected", async () => {
+    const item = document.createElement("use-treeitem");
+
+    expect(item).toBeInstanceOf(UseTreeitem);
+    expect(item.hasAttribute("id")).toBe(false);
+
+    document.body.append(item);
+    await item.updateComplete;
+
+    expect(item.id).not.toBe("");
+    item.remove();
+  });
+
+  it("moves a nested item added from script into its parent's tree-items slot", async () => {
+    render(html`<use-treeitem>Parent</use-treeitem>`);
+    const parent = document.querySelector("use-treeitem") as UseTreeitem;
+    const child = document.createElement("use-treeitem");
+
+    parent.append(child);
+
+    expect(child.slot).toBe("tree-items");
+  });
+
   it("renders the built-in collapsed disclosure glyph by default", async () => {
     render(html`
       <use-treeitem value="1">
