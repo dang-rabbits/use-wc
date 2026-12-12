@@ -192,7 +192,7 @@
   --usewc-effect-switch-border-radius: var(--usewc-effect-border-radius-pill);
   --usewc-effect-switch-transition: translate 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
   /* - Color */
-  --usewc-color-switch-track-border-static: var(--usewc-color-selector-border-hover);
+  --usewc-color-switch-track-border-static: var(--usewc-color-selector-border-static);
   --usewc-color-switch-thumb-static: var(--usewc-color-selector-border-hover);
   --usewc-color-switch-thumb-checked: var(--usewc-color-selector-icon-fill);
 
@@ -932,6 +932,7 @@
     --usewc-color-selector-background-hover: oklch(from var(--usewc-color-graphite-700) l c h / 0.5);
     --usewc-color-selector-border-static: var(--usewc-color-graphite-550);
     --usewc-color-selector-border-hover: var(--usewc-color-graphite-400);
+    --usewc-color-switch-thumb-static: var(--usewc-color-graphite-500);
     --usewc-effect-select-trigger-background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 16L5.0718 8.5L18.9282 8.5L12 16Z' fill='rgb(229,231,235)' /%3E%3C/svg%3E");
     --usewc-color-surface-backdrop: oklch(0% 0 0 / 0.6);
     --usewc-effect-surface-shadow: 0 1px 2px oklch(0% 0 0 / 0.3), 0 8px 24px oklch(0% 0 0 / 0.32);
