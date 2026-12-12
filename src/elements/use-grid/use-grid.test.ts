@@ -251,26 +251,46 @@ describe("use-grid", () => {
       expect(rows[0].selected).toBe(false);
     });
 
-    it("dispatches use-change with the selected value string", async () => {
+    it("dispatches input then change, with the selected value string on the grid", async () => {
       render(singleGrid());
       const grid = getGrid();
       await grid.updateComplete;
 
-      let detail: { value: unknown } | undefined;
-      grid.addEventListener("use-change", (e) => (detail = (e as CustomEvent).detail), {
-        once: true,
+      const events: string[] = [];
+      let changeValue: unknown;
+      grid.addEventListener("input", (event) => events.push(event.type));
+      grid.addEventListener("change", (event) => {
+        events.push(event.type);
+        changeValue = (event.target as UseGrid).value;
       });
 
       getBodyRows(grid)[0].click();
       await grid.updateComplete;
 
-      expect(detail!.value).toBe("1");
+      expect(events).toEqual(["input", "change"]);
+      expect(changeValue).toBe("1");
     });
 
-    it("does not dispatch use-change during initialization", async () => {
+    it("does not dispatch input or change when value is set in script", async () => {
+      render(singleGrid());
+      const grid = getGrid();
+      await grid.updateComplete;
+
+      let eventCount = 0;
+      grid.addEventListener("input", () => eventCount++);
+      grid.addEventListener("change", () => eventCount++);
+
+      grid.value = "2";
+      await grid.updateComplete;
+
+      expect(grid.value).toBe("2");
+      expect(eventCount).toBe(0);
+    });
+
+    it("does not dispatch change during initialization", async () => {
       let changeCount = 0;
       render(html`
-        <use-grid selectmode="single" @use-change=${() => changeCount++}>
+        <use-grid selectmode="single" @change=${() => changeCount++}>
           <use-gridbody>
             <use-gridrow value="1" selected><use-gridcell>A</use-gridcell></use-gridrow>
           </use-gridbody>
@@ -340,13 +360,13 @@ describe("use-grid", () => {
       expect(rows[0].selected).toBe(false);
     });
 
-    it("dispatches use-change with an array of selected values", async () => {
+    it("dispatches change with an array of selected values on the grid", async () => {
       render(multiGrid());
       const grid = getGrid();
       await grid.updateComplete;
 
       const values: unknown[] = [];
-      grid.addEventListener("use-change", (e) => values.push((e as CustomEvent).detail.value));
+      grid.addEventListener("change", (event) => values.push((event.target as UseGrid).value));
 
       const rows = getBodyRows(grid);
       rows[0].click();
@@ -775,13 +795,13 @@ describe("use-grid", () => {
       expect(bodyInputs(grid)[0].checked).toBe(true);
     });
 
-    it("clicking a body checkbox selects the row and fires use-change with the array", async () => {
+    it("clicking a body checkbox selects the row and fires change with the array", async () => {
       render(columnGrid("multiple"));
       const grid = getGrid();
       await settle(grid);
 
       let detail: unknown;
-      grid.addEventListener("use-change", (e) => (detail = (e as CustomEvent).detail.value));
+      grid.addEventListener("change", (event) => (detail = (event.target as UseGrid).value));
 
       bodyInputs(grid)[0].click();
       await settle(grid);
@@ -884,7 +904,7 @@ describe("use-grid", () => {
         await settle(grid);
 
         let changeCount = 0;
-        grid.addEventListener("use-change", () => changeCount++);
+        grid.addEventListener("change", () => changeCount++);
 
         (getBodyRows(grid)[0].querySelectorAll("use-gridcell")[1] as HTMLElement).click();
         await settle(grid);
@@ -900,7 +920,7 @@ describe("use-grid", () => {
         await settle(grid);
 
         let changeCount = 0;
-        grid.addEventListener("use-change", () => changeCount++);
+        grid.addEventListener("change", () => changeCount++);
 
         bodyInputs(grid)[0].click();
         await settle(grid);

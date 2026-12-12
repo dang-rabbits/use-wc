@@ -23,7 +23,8 @@ import { UseCalendarBase } from "../use-calendar-base/use-calendar-base";
  * }
  * ```
  *
- * @fires use-change - Fired on selection with detail `{ value: string }`
+ * @fires input - Fired when the user selects a date; read the new `value` from the element.
+ * @fires change - Fired after `input` when the user selects a date.
  */
 @customElement("use-date-picker")
 export class UseDatePicker extends UseCalendarBase {
@@ -51,13 +52,8 @@ export class UseDatePicker extends UseCalendarBase {
   protected handleDayClick(dateStr: string): void {
     if (this.dateDisabled(dateStr)) return;
     this.value = dateStr;
-    this.dispatchEvent(
-      new CustomEvent("use-change", {
-        detail: { value: dateStr },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   protected handleConfirmKey(activeDateStr: string): void {

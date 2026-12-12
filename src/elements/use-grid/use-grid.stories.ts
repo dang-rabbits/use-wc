@@ -965,11 +965,12 @@ export const ChipInput: Story = {
 
 export const MasterDetail: Story = {
   render: () => {
-    function handleChange(event: CustomEvent<{ value: string }>) {
+    function handleChange(event: Event) {
+      const grid = event.target as UseGrid;
       const output = document.querySelector("#selected-value") as HTMLSpanElement;
 
       if (output) {
-        output.textContent = event.detail.value;
+        output.textContent = String(grid.value ?? "");
       }
     }
 
@@ -1027,7 +1028,7 @@ export const MasterDetail: Story = {
           flex: initial;
         }
       </style>
-      <use-grid class="master-detail" selectmode="single" @use-change=${handleChange}>
+      <use-grid class="master-detail" selectmode="single" @change=${handleChange}>
         <use-gridbody>
           <use-gridrow value="1">
             <use-gridcell mode="action" class="md-name">

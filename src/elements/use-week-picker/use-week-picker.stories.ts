@@ -21,17 +21,14 @@ export const Theme: StoryObj<UseWeekPicker> = {
 
 export const Controls: StoryObj<UseWeekPicker> = {
   render: () => {
-    const handleChange = (event: CustomEvent<{ value: string; dates: string[] }>) => {
+    const handleChange = (event: Event) => {
+      const picker = event.target as UseWeekPicker;
       const output = document.getElementById("week-picker-controls-output") as HTMLPreElement;
-      output.textContent = JSON.stringify(
-        { value: event.detail.value, dates: event.detail.dates },
-        null,
-        2,
-      );
+      output.textContent = JSON.stringify({ value: picker.value, dates: picker.dates }, null, 2);
     };
 
     return html`
-      <use-week-picker controls year="2026" month="3" @use-change=${handleChange}></use-week-picker>
+      <use-week-picker controls year="2026" month="3" @change=${handleChange}></use-week-picker>
       <pre id="week-picker-controls-output"></pre>
     `;
   },
@@ -66,13 +63,10 @@ export const WithValue: StoryObj<UseWeekPicker> = {
  */
 export const MinAndMaxDates: StoryObj<UseWeekPicker> = {
   render: () => {
-    const handleChange = (event: CustomEvent<{ value: string; dates: string[] }>) => {
+    const handleChange = (event: Event) => {
+      const picker = event.target as UseWeekPicker;
       const output = document.getElementById("week-picker-minmax-output") as HTMLPreElement;
-      output.textContent = JSON.stringify(
-        { value: event.detail.value, dates: event.detail.dates },
-        null,
-        2,
-      );
+      output.textContent = JSON.stringify({ value: picker.value, dates: picker.dates }, null, 2);
     };
 
     return html`
@@ -82,7 +76,7 @@ export const MinAndMaxDates: StoryObj<UseWeekPicker> = {
         month="3"
         min="2026-03-05"
         max="2026-03-25"
-        @use-change=${handleChange}
+        @change=${handleChange}
       ></use-week-picker>
       <pre id="week-picker-minmax-output"></pre>
     `;
