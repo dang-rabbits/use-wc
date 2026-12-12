@@ -17,6 +17,7 @@
 @import "./theme/document.css";
 @import "./theme/input.css";
 @import "./theme/selector.css";
+@import "./theme/switch.css";
 @import "./theme/link.css";
 @import "./theme/breadcrumb.css";
 @import "./theme/button.css";

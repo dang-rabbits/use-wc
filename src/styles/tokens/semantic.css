@@ -184,6 +184,18 @@
   --usewc-color-selector-border-checked: var(--usewc-color-selector-background-checked);
   --usewc-color-selector-icon-fill: var(--usewc-color-white);
 
+  /* Switch */
+  /* - Layout */
+  --usewc-layout-switch-thumb-size: 1em;
+  --usewc-layout-switch-padding: 0.125em;
+  /* - Effect */
+  --usewc-effect-switch-border-radius: var(--usewc-effect-border-radius-pill);
+  --usewc-effect-switch-transition: translate 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  /* - Color */
+  --usewc-color-switch-track-border-static: var(--usewc-color-selector-border-hover);
+  --usewc-color-switch-thumb-static: var(--usewc-color-selector-border-hover);
+  --usewc-color-switch-thumb-checked: var(--usewc-color-selector-icon-fill);
+
   /* Button */
   /* - Color */
   /* -- Base color: fills, everything else derives from the fill below */
