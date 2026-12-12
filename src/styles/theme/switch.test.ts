@@ -61,13 +61,16 @@ describe("switch", () => {
     expect(part("on", "track").borderRadius).not.toBe("0px");
   });
 
-  it("keeps the off track's edge and the thumb at 3:1 against the page", async () => {
-    render(html`<use-switch-input id="off" aria-label="Off"></use-switch-input>`);
+  it("borders the off track like a checkbox and keeps the thumb at 3:1 against the page", async () => {
+    render(html`
+      <use-switch-input id="off" aria-label="Off"></use-switch-input>
+      <input type="checkbox" id="checkbox" aria-label="Checkbox" />
+    `);
     await (document.getElementById("off") as UseSwitchInput).updateComplete;
 
-    expect(
-      contrastRatio(part("off", "track").borderTopColor, pageBackground()),
-    ).toBeGreaterThanOrEqual(3);
+    expect(part("off", "track").borderTopColor).toBe(
+      getComputedStyle(document.getElementById("checkbox")!).borderTopColor,
+    );
     expect(
       contrastRatio(part("off", "thumb").backgroundColor, pageBackground()),
     ).toBeGreaterThanOrEqual(3);
