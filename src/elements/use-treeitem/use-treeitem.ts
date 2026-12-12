@@ -164,10 +164,6 @@ export class UseTreeitem extends LitElement {
     super();
     this.#internals = this.attachInternals();
 
-    if (!this.id) {
-      this.id = createId();
-    }
-
     /**
      * Boolean attributes are reflected as true if they are present on the
      * element, we do not need to check for [attr]==='false'
@@ -182,12 +178,20 @@ export class UseTreeitem extends LitElement {
       this.#internals.states.add("disabled");
     }
 
-    if (this.parentElement instanceof UseTreeitem) {
-      this.slot = "tree-items";
-    }
-
     if (this.querySelector("use-treeitem")) {
       this.#internals.states.add("has-children");
+    }
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+
+    if (!this.id) {
+      this.id = createId();
+    }
+
+    if (this.parentElement instanceof UseTreeitem) {
+      this.slot = "tree-items";
     }
   }
 
