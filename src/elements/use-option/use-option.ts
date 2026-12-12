@@ -150,10 +150,6 @@ export class UseOption extends LitElement {
     super();
     this.#internals = this.attachInternals();
 
-    if (!this.id) {
-      this.id = createId();
-    }
-
     /**
      * Boolean attributes are reflected as true if they are present on the
      * element, we do not need to check for [attr]==='false'
@@ -171,6 +167,10 @@ export class UseOption extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+
+    if (!this.id) {
+      this.id = createId();
+    }
 
     if (!this.hasAttribute("role")) {
       this.setAttribute("role", "option");
@@ -274,7 +274,7 @@ export class UseOption extends LitElement {
       gap: 0.5em;
     }
 
-    :host([data-usewc-selection-control])
+    :host(:is([data-usewc-selection-control], [data-usewc-without-indicator]))
       :is(slot[name="selected-indicator"], slot[name="deselected-indicator"]) {
       display: none;
     }

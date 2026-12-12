@@ -28,6 +28,28 @@ describe("use-option", () => {
     expect(option.hasAttribute("aria-disabled")).toBe(false);
   });
 
+  it("can be created from script, getting an id once connected", async () => {
+    const option = document.createElement("use-option");
+
+    expect(option.hasAttribute("id")).toBe(false);
+
+    document.body.append(option);
+    await option.updateComplete;
+
+    expect(option.id).not.toBe("");
+    expect(option.getAttribute("role")).toBe("option");
+    option.remove();
+  });
+
+  it("keeps an id the page sets", async () => {
+    render(html`<use-option id="first-option">One</use-option>`);
+
+    const option = document.querySelector("use-option") as UseOption;
+    await option.updateComplete;
+
+    expect(option.id).toBe("first-option");
+  });
+
   it("renders the built-in checkmark when selected", async () => {
     render(html`<use-option value="1" selected>One</use-option>`);
 
