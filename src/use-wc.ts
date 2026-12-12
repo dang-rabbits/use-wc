@@ -2,6 +2,7 @@ export * from "./elements/use-option/use-option";
 export * from "./elements/use-date-input/use-date-input";
 export * from "./elements/use-duration-input/use-duration-input";
 export * from "./elements/use-listbox-input/use-listbox-input";
+export * from "./elements/use-switch-input/use-switch-input";
 export * from "./elements/use-datalist/use-datalist";
 export * from "./utils/active-descendant-controller";
 export * from "./elements/use-time-input/use-time-input";

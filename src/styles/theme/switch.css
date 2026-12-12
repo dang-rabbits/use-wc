@@ -1,0 +1,110 @@
+/* Switch — use-switch-input.ts ships a bare, system-color track and thumb with no knowledge of
+   the token system. This layer gives it the pill shape, the selector family's colors (brand
+   primary when on), a sliding thumb, and the shared focus ring.
+
+   The host sets local colors for each state and the parts read them, so hover, checked and
+   disabled only swap values on the host instead of repeating every `::part()` rule.
+
+   `::part()` can't sit inside the `:is()` that a nested `use-theme-escape &` produces, so each
+   part rule has its own standalone `use-theme-escape` twin that reverts it.
+
+   Nothing sets the track's size: it wraps the thumb, its padding and its border. The thumb's
+   inline-end margin reserves one thumb of room to slide into, so the thumb slides by exactly its
+   own size. */
+@layer use-theme.switch {
+  use-switch-input {
+    --usewc-local-switch-track-background: var(--usewc-color-selector-background-static);
+    --usewc-local-switch-track-border: var(--usewc-color-switch-track-border-static);
+    --usewc-local-switch-thumb: var(--usewc-color-switch-thumb-static);
+    --usewc-local-switch-outline-width: 0;
+
+    cursor: pointer;
+    outline: none;
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-switch-input:hover:not(:state(disabled), :state(readonly), :state(checked)) {
+    --usewc-local-switch-track-background: var(--usewc-color-selector-background-hover);
+    --usewc-local-switch-track-border: var(--usewc-color-selector-border-hover);
+  }
+
+  use-switch-input:state(checked) {
+    --usewc-local-switch-track-background: var(--usewc-color-selector-background-checked);
+    --usewc-local-switch-track-border: var(--usewc-color-selector-border-checked);
+    --usewc-local-switch-thumb: var(--usewc-color-switch-thumb-checked);
+  }
+
+  use-switch-input:focus-visible {
+    --usewc-local-switch-outline-width: var(--usewc-effect-outline-size);
+  }
+
+  use-switch-input:is(:state(disabled), :state(readonly)) {
+    cursor: default;
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-switch-input:state(disabled) {
+    opacity: var(--usewc-effect-form-opacity-disabled);
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-switch-input::part(track) {
+    padding: var(--usewc-layout-switch-padding);
+    border: var(--usewc-layout-input-border) var(--usewc-effect-input-border-style)
+      var(--usewc-local-switch-track-border);
+    border-radius: var(--usewc-effect-switch-border-radius);
+    background-color: var(--usewc-local-switch-track-background);
+    outline: var(--usewc-local-switch-outline-width) var(--usewc-effect-outline-style) var(--usewc-color-outline);
+    outline-offset: var(--usewc-effect-outline-offset);
+    transition: var(--usewc-effect-switch-transition), var(--usewc-effect-outline-transition);
+  }
+
+  use-theme-escape use-switch-input::part(track) {
+    all: revert-layer;
+  }
+
+  use-switch-input::part(thumb) {
+    inline-size: var(--usewc-layout-switch-thumb-size);
+    block-size: var(--usewc-layout-switch-thumb-size);
+    margin-inline: 0 var(--usewc-layout-switch-thumb-size);
+    border-radius: var(--usewc-effect-border-radius-full);
+    background-color: var(--usewc-local-switch-thumb);
+    transition: var(--usewc-effect-switch-transition);
+  }
+
+  use-theme-escape use-switch-input::part(thumb) {
+    all: revert-layer;
+  }
+
+  use-switch-input:state(checked)::part(thumb) {
+    translate: var(--usewc-layout-switch-thumb-size) 0;
+  }
+
+  use-theme-escape use-switch-input:state(checked)::part(thumb) {
+    all: revert-layer;
+  }
+
+  use-switch-input:state(checked):dir(rtl)::part(thumb) {
+    translate: calc(var(--usewc-layout-switch-thumb-size) * -1) 0;
+  }
+
+  use-theme-escape use-switch-input:state(checked):dir(rtl)::part(thumb) {
+    all: revert-layer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    use-switch-input::part(track),
+    use-switch-input::part(thumb) {
+      transition: none;
+    }
+  }
+}

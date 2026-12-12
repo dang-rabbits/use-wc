@@ -1,6 +1,7 @@
 import "./use-duration-input/use-duration-input";
 import "./use-option/use-option";
 import "./use-listbox-input/use-listbox-input";
+import "./use-switch-input/use-switch-input";
 import "./use-datalist/use-datalist";
 import "./use-focusgroup/use-focusgroup";
 import "./use-widget/use-widget";
