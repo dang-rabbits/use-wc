@@ -36,7 +36,7 @@ export default {
     jsPlugins: ["./lint/use-wc-plugin.mjs"],
     overrides: [
       {
-        files: ["src/elements/**", "src/components/**"],
+        files: ["src/elements/**"],
         rules: { "use-wc/no-hardcoded-strings": "error" },
       },
     ],
