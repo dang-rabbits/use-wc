@@ -95,14 +95,13 @@ export const OptionsDivider: Story = {
 
 export const ChangeEvent: StoryObj<UseListboxInput> = {
   render: () => {
-    function handleChange(e: CustomEvent<{ value: FormData }>) {
+    function handleChange(event: Event) {
+      const listbox = event.target as UseListboxInput;
       const output = document.getElementById("change-event-output") as HTMLPreElement;
-      output.textContent = JSON.stringify(
-        (e.detail.value as unknown as FormData).getAll("change-event"),
-      );
+      output.textContent = JSON.stringify(listbox.value.getAll("change-event"));
     }
     return html`
-      <use-listbox-input name="change-event" @use-change=${handleChange} multiple>
+      <use-listbox-input name="change-event" @change=${handleChange} multiple>
         <use-option value="1" id="option-1">One</use-option>
         <use-option value="2" id="option-2">Two</use-option>
         <use-option value="3" id="option-3">Three</use-option>

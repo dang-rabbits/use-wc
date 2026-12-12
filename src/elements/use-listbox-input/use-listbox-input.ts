@@ -28,6 +28,8 @@ const SELECTION_INPUT_ATTRIBUTE = "data-usewc-selection-input";
  * @slot default NodeList of `use-option` elements
  * @attr selectwith `"indicator" | "control"`: How each option shows it's selected. `indicator`,
  * the default, shows the option's checkmark; `control` shows a native checkbox or radio.
+ * @fires input - Fired when the user changes the selection; read the new `value` from the element.
+ * @fires change - Fired after `input` when the user changes the selection.
  */
 @customElement("use-listbox-input")
 export class UseListboxInput extends LitElement {
@@ -128,13 +130,8 @@ export class UseListboxInput extends LitElement {
     this.#internals.setFormValue(this.value);
     this.#syncSelectionControls();
 
-    this.dispatchEvent(
-      new CustomEvent("use-change", {
-        detail: { value: this.value },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   #initializeValue() {

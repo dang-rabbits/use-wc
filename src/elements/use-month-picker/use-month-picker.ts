@@ -48,7 +48,8 @@ export type UseMonthPickerRenderMonth = (
  * ```
  *
  * @element use-month-picker
- * @fires use-change - Fired when the user selects a month. Detail: `{ value: string }`
+ * @fires input - Fired when the user selects a month; read the new `value` from the element.
+ * @fires change - Fired after `input` when the user selects a month.
  *
  * @csspart header - Year display + navigation controls bar
  * @csspart title - Year number label inside the header
@@ -266,13 +267,8 @@ export class UseMonthPicker extends InlineDirectionElement(
     this.#value = ym;
     this.#internals.setFormValue(ym);
     this.requestUpdate();
-    this.dispatchEvent(
-      new CustomEvent("use-change", {
-        detail: { value: ym },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   /**

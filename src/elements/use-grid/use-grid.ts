@@ -46,6 +46,8 @@ function isInteractiveContent(node: HTMLElement) {
  * Provide `aria-label` or `aria-labelledby` on the `use-grid` element so screen readers can identify the grid.
  *
  * @slot - Grid content (use-gridhead/use-gridbody rows)
+ * @fires input - Fired when the user changes the selection; read the new `value` from the element.
+ * @fires change - Fired after `input` when the user changes the selection.
  */
 @customElement("use-grid")
 export class UseGrid extends LitElement {
@@ -236,18 +238,6 @@ export class UseGrid extends LitElement {
     this.#value = this.isMultiSelect ? values : values[0];
 
     this.#syncSelectAll();
-
-    if (!this.#initializing) {
-      this.dispatchEvent(
-        new CustomEvent("use-change", {
-          detail: {
-            value: this.isMultiSelect ? values : newValue.get(this.#dataKey),
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-    }
   }
 
   get value(): string[] | string | null {
@@ -303,12 +293,14 @@ export class UseGrid extends LitElement {
     super.connectedCallback();
     this.addEventListener("keydown", this.#onKeyDown);
     this.addEventListener("click", this.#handleClick);
-    this.addEventListener("change", this.#onChange);
+    this.addEventListener("input", this.#onSelectionControlInput, { capture: true });
+    this.addEventListener("change", this.#onChange, { capture: true });
   }
   disconnectedCallback() {
     this.removeEventListener("keydown", this.#onKeyDown);
     this.removeEventListener("click", this.#handleClick);
-    this.removeEventListener("change", this.#onChange);
+    this.removeEventListener("input", this.#onSelectionControlInput, { capture: true });
+    this.removeEventListener("change", this.#onChange, { capture: true });
     this.#unwatchMutations();
     super.disconnectedCallback();
   }
@@ -455,7 +447,13 @@ export class UseGrid extends LitElement {
       }
 
       this.value = newValue;
+      this.#dispatchChange();
     }
+  }
+
+  #dispatchChange() {
+    this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   #handleClick = (event: HTMLElementEventMap["click"]) => {
@@ -506,16 +504,34 @@ export class UseGrid extends LitElement {
     this.#toggleRowSelection(selectRow);
   };
 
-  #onChange = (event: Event) => {
-    const target = event.target as HTMLElement | null;
+  #selectionControlCell(event: Event) {
+    const target = event.target;
     if (!(target instanceof HTMLInputElement)) {
-      return;
+      return null;
     }
 
     const selectionCell = target.closest(`use-gridcell[${SELECTION_CELL_ATTRIBUTE}]`);
     if (!selectionCell || !this.contains(selectionCell)) {
+      return null;
+    }
+
+    return selectionCell;
+  }
+
+  #onSelectionControlInput = (event: Event) => {
+    if (this.#selectionControlCell(event)) {
+      event.stopPropagation();
+    }
+  };
+
+  #onChange = (event: Event) => {
+    const selectionCell = this.#selectionControlCell(event);
+    if (!selectionCell) {
       return;
     }
+
+    event.stopPropagation();
+    const target = event.target as HTMLInputElement;
 
     const row = selectionCell.closest<UseGridRow>("use-gridrow");
     if (!row) {
@@ -552,6 +568,7 @@ export class UseGrid extends LitElement {
     this.value = checked
       ? selectable.map((row) => row.getAttribute("value") ?? row.textContent ?? "")
       : [];
+    this.#dispatchChange();
   }
 
   #syncSelectAll() {

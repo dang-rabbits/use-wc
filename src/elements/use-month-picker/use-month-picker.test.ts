@@ -104,22 +104,25 @@ describe("use-month-picker", () => {
   });
 
   describe("month selection", () => {
-    it("clicking a month fires use-change with the YYYY-MM value", async () => {
+    it("clicking a month fires input then change, with the YYYY-MM value on the picker", async () => {
       render(html`<use-month-picker year="2026"></use-month-picker>`);
       const picker = getMonthPicker();
       await picker.updateComplete;
 
-      let detail: { value: string } | null = null;
-      picker.addEventListener("use-change", (e) => (detail = (e as CustomEvent).detail), {
-        once: true,
+      const events: string[] = [];
+      let changeValue: string | undefined;
+      picker.addEventListener("input", (event) => events.push(event.type));
+      picker.addEventListener("change", (event) => {
+        events.push(event.type);
+        changeValue = (event.target as UseMonthPicker).value;
       });
 
       const btns = getMonthButtons(picker);
       btns[5].click();
       await picker.updateComplete;
 
-      expect(detail).not.toBeNull();
-      expect(detail!.value).toBe("2026-06");
+      expect(events).toEqual(["input", "change"]);
+      expect(changeValue).toBe("2026-06");
     });
 
     it("clicking a month updates the value", async () => {
@@ -144,19 +147,24 @@ describe("use-month-picker", () => {
       expect(picker.value).toBe("");
     });
 
-    it("use-change event bubbles and is composed", async () => {
+    it("input bubbles and is composed, change bubbles and is not composed", async () => {
       render(html`<use-month-picker year="2026"></use-month-picker>`);
       const picker = getMonthPicker();
       await picker.updateComplete;
 
-      let captured: CustomEvent | undefined;
-      document.addEventListener("use-change", (e) => (captured = e as CustomEvent), { once: true });
+      let inputEvent: Event | undefined;
+      let changeEvent: Event | undefined;
+      document.addEventListener("input", (event) => (inputEvent = event), { once: true });
+      document.addEventListener("change", (event) => (changeEvent = event), { once: true });
 
       getMonthButtons(picker)[0].click();
 
-      expect(captured).not.toBeUndefined();
-      expect(captured!.bubbles).toBe(true);
-      expect(captured!.composed).toBe(true);
+      expect(inputEvent).toBeInstanceOf(Event);
+      expect(inputEvent).not.toBeInstanceOf(CustomEvent);
+      expect(inputEvent!.bubbles).toBe(true);
+      expect(inputEvent!.composed).toBe(true);
+      expect(changeEvent!.bubbles).toBe(true);
+      expect(changeEvent!.composed).toBe(false);
     });
   });
 

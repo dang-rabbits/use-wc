@@ -22,6 +22,8 @@ const FORM_DATA_KEY = "__value";
  * @slot collapsed-indicator - Cloned into every item's `collapsed-indicator` slot.
  * @slot selected-indicator - Cloned into every item's `selected-indicator` slot.
  * @slot deselected-indicator - Cloned into every item's `deselected-indicator` slot.
+ * @fires input - Fired when the user changes the selection; read the new `value` from the element.
+ * @fires change - Fired after `input` when the user changes the selection.
  */
 @customElement("use-tree")
 export class UseTree extends LitElement {
@@ -170,6 +172,12 @@ export class UseTree extends LitElement {
     }
 
     this.value = newValue;
+    this.#dispatchChange();
+  }
+
+  #dispatchChange() {
+    this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   #initializeValue() {
@@ -271,20 +279,11 @@ export class UseTree extends LitElement {
     });
 
     this.#internals.setFormValue(this.#value);
-
-    this.dispatchEvent(
-      new CustomEvent("use-change", {
-        detail: {
-          value: this.multiple ? values : (this.#value.get(this.#dataKey) ?? null),
-        },
-        bubbles: true,
-        composed: true,
-      }),
-    );
   }
 
-  get value(): FormData {
-    return this.#value;
+  get value(): string[] | string | null {
+    const values = this.#value.getAll(this.#dataKey) as string[];
+    return this.multiple ? values : (values[0] ?? null);
   }
 
   lazyQueryItems() {

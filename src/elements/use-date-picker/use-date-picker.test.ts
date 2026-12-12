@@ -75,20 +75,39 @@ describe("use-date-picker", () => {
       expect(picker.value).toBe("2026-03-15");
     });
 
-    it("dispatches use-change with value string", async () => {
+    it("dispatches input then change, with the value string on the picker", async () => {
       render(html`<use-date-picker year="2026" month="3"></use-date-picker>`);
       const picker = getPicker();
       await picker.updateComplete;
 
-      let detail: { value: string } | undefined;
-      picker.addEventListener("use-change", (e) => (detail = (e as CustomEvent).detail), {
-        once: true,
+      const events: string[] = [];
+      let changeValue: string | undefined;
+      picker.addEventListener("input", (event) => events.push(event.type));
+      picker.addEventListener("change", (event) => {
+        events.push(event.type);
+        changeValue = (event.target as UseDatePicker).value;
       });
 
       getCell(picker, "2026-03-15").click();
       await picker.updateComplete;
 
-      expect(detail!.value).toBe("2026-03-15");
+      expect(events).toEqual(["input", "change"]);
+      expect(changeValue).toBe("2026-03-15");
+    });
+
+    it("does not dispatch input or change when value is set in script", async () => {
+      render(html`<use-date-picker year="2026" month="3"></use-date-picker>`);
+      const picker = getPicker();
+      await picker.updateComplete;
+
+      let eventCount = 0;
+      picker.addEventListener("input", () => eventCount++);
+      picker.addEventListener("change", () => eventCount++);
+
+      picker.value = "2026-03-15";
+      await picker.updateComplete;
+
+      expect(eventCount).toBe(0);
     });
 
     it("selected cell has day-selected part", async () => {

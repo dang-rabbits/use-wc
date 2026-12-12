@@ -65,6 +65,24 @@ describe("use-listbox-input", () => {
     expect(listboxInput.value.get("__value")).toBe("3");
   });
 
+  it("dispatches input then change when the user selects, with the value on the listbox", async () => {
+    const { listboxInput, options } = await renderListbox();
+
+    const events: string[] = [];
+    let changeValue: FormDataEntryValue | null = null;
+    listboxInput.addEventListener("input", (event) => events.push(event.type));
+    listboxInput.addEventListener("change", (event) => {
+      events.push(event.type);
+      changeValue = (event.target as UseListboxInput).value.get("__value");
+    });
+
+    options[0].click();
+    await listboxInput.updateComplete;
+
+    expect(events).toEqual(["input", "change"]);
+    expect(changeValue).toBe("1");
+  });
+
   describe("selectwith control", () => {
     async function renderControls(multiple: boolean) {
       render(html`

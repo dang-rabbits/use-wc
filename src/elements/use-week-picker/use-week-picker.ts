@@ -25,7 +25,8 @@ import { UseCalendarBase } from "../use-calendar-base/use-calendar-base";
  * }
  * ```
  *
- * @fires use-change - Fired on selection with detail `{ value: string; dates: string[] }`
+ * @fires input - Fired when the user selects a week; read the new `value` and `dates` from the element.
+ * @fires change - Fired after `input` when the user selects a week.
  */
 @customElement("use-week-picker")
 export class UseWeekPicker extends UseCalendarBase {
@@ -68,6 +69,21 @@ export class UseWeekPicker extends UseCalendarBase {
         this.goTo(weekDates[0]);
       }
     }
+  }
+
+  /**
+   * The selected week's dates that aren't disabled, as `YYYY-MM-DD` strings, or an empty array
+   * when no week is selected.
+   */
+  get dates(): string[] {
+    if (!this.value) return [];
+    const monday = parseISOWeek(this.value);
+    const mondayString = this.formatDate(
+      monday.getFullYear(),
+      monday.getMonth() + 1,
+      monday.getDate(),
+    );
+    return this.#getWeekDates(mondayString).filter((date) => !this.dateDisabled(date));
   }
 
   protected get hoverWeekDates(): string[] {
@@ -132,13 +148,8 @@ export class UseWeekPicker extends UseCalendarBase {
     if (enabledDates.length === 0) return;
     this.setFormStringValue(isoWeek);
     this.setSelectedDates(enabledDates);
-    this.dispatchEvent(
-      new CustomEvent("use-change", {
-        detail: { value: isoWeek, dates: enabledDates },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   protected handleConfirmKey(activeDateStr: string): void {

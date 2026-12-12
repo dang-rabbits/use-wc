@@ -44,19 +44,24 @@ describe("use-week-picker", () => {
     expect(picker.value).toBe("2026-W09");
   });
 
-  it("dispatches use-change with ISO week value and dates array", async () => {
+  it("dispatches input then change, with the ISO week value and dates on the picker", async () => {
     render(html`<use-week-picker year="2026" month="3"></use-week-picker>`);
     const picker = getPicker();
     await picker.updateComplete;
 
+    const events: string[] = [];
     let detail: { value: string; dates: string[] } | undefined;
-    picker.addEventListener("use-change", (e) => (detail = (e as CustomEvent).detail), {
-      once: true,
+    picker.addEventListener("input", (event) => events.push(event.type));
+    picker.addEventListener("change", (event) => {
+      events.push(event.type);
+      const target = event.target as UseWeekPicker;
+      detail = { value: target.value, dates: target.dates };
     });
 
     getCell(picker, "2026-03-05").click();
     await picker.updateComplete;
 
+    expect(events).toEqual(["input", "change"]);
     expect(detail!.value).toBe("2026-W10");
     expect(detail!.dates).toEqual([
       "2026-03-02",
@@ -86,6 +91,30 @@ describe("use-week-picker", () => {
     for (const date of w10) {
       expect(getCell(picker, date)?.getAttribute("part")).toContain("day-selected");
     }
+    expect(picker.dates).toEqual(w10);
+  });
+
+  it("dates is empty when no week is selected", async () => {
+    render(html`<use-week-picker year="2026" month="3"></use-week-picker>`);
+    const picker = getPicker();
+    await picker.updateComplete;
+
+    expect(picker.dates).toEqual([]);
+  });
+
+  it("does not dispatch input or change when value is set in script", async () => {
+    render(html`<use-week-picker year="2026" month="3"></use-week-picker>`);
+    const picker = getPicker();
+    await picker.updateComplete;
+
+    let eventCount = 0;
+    picker.addEventListener("input", () => eventCount++);
+    picker.addEventListener("change", () => eventCount++);
+
+    picker.value = "2026-W10";
+    await picker.updateComplete;
+
+    expect(eventCount).toBe(0);
   });
 
   it("disabled dates are excluded from the selection but the ISO week value is still set", async () => {
@@ -100,8 +129,8 @@ describe("use-week-picker", () => {
     const picker = getPicker();
     await picker.updateComplete;
 
-    let detail: { value: string; dates: string[] } | undefined;
-    picker.addEventListener("use-change", (e) => (detail = (e as CustomEvent).detail), {
+    let dates: string[] | undefined;
+    picker.addEventListener("change", (event) => (dates = (event.target as UseWeekPicker).dates), {
       once: true,
     });
 
@@ -109,7 +138,7 @@ describe("use-week-picker", () => {
     await picker.updateComplete;
 
     expect(picker.value).toBe("2026-W10");
-    expect(detail!.dates).toEqual(["2026-03-04", "2026-03-05", "2026-03-06"]);
+    expect(dates).toEqual(["2026-03-04", "2026-03-05", "2026-03-06"]);
   });
 
   it("a fully disabled week cannot be selected", async () => {
