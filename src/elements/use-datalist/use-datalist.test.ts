@@ -129,12 +129,10 @@ describe("use-datalist", () => {
     expect(datalist.activeOption).toBe(options[0]);
   });
 
-  it("picks the active option's value with Enter and fills it into the input", async () => {
+  it("fires use-pick on the picked option with Enter and fills its value into the input", async () => {
     const { input, datalist, options } = await renderDatalist();
-    const changes: string[] = [];
-    datalist.addEventListener("use-change", (event) => {
-      changes.push((event as CustomEvent).detail.value);
-    });
+    const picks: EventTarget[] = [];
+    datalist.addEventListener("use-pick", (event) => picks.push(event.target!));
     input.focus();
 
     await userEvent.keyboard("ch");
@@ -142,12 +140,28 @@ describe("use-datalist", () => {
     await userEvent.keyboard("{Enter}");
     await waitForOpenState(datalist, false);
 
-    expect(changes).toEqual(["cherry"]);
+    expect(picks).toEqual([options[2]]);
     expect(input.value).toBe("cherry");
-    expect(options[2].selected).toBe(true);
-    expect(datalist.value).toBe("cherry");
+    expect(options[2].selected).toBe(false);
     expect(input.getAttribute("aria-expanded")).toBe("false");
     expect(input.hasAttribute("aria-activedescendant")).toBe(false);
+  });
+
+  it("bubbles use-pick out of the datalist with the option as its target", async () => {
+    const { input, options } = await renderDatalist();
+    let pickedValue: string | null = null;
+    document.body.addEventListener(
+      "use-pick",
+      (event) => {
+        pickedValue = (event.target as UseOption).value;
+      },
+      { once: true },
+    );
+    input.focus();
+
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+
+    expect(pickedValue).toBe(options[2].value);
   });
 
   it("picks a clicked option and keeps focus in the input", async () => {
@@ -159,14 +173,15 @@ describe("use-datalist", () => {
     await userEvent.click(options[0]);
     await waitForOpenState(datalist, false);
 
-    expect(datalist.value).toBe("Apple");
     expect(input.value).toBe("Apple");
     expect(document.activeElement).toBe(input);
   });
 
-  it("leaves the input and selection alone when use-change is canceled", async () => {
+  it("leaves the input alone and the list open when use-pick is canceled", async () => {
     const { input, datalist, options } = await renderDatalist();
-    datalist.addEventListener("use-change", (event) => event.preventDefault());
+    datalist.addEventListener("use-pick", (event) => event.preventDefault());
+    const changes: Event[] = [];
+    input.addEventListener("change", (event) => changes.push(event));
     input.focus();
 
     await userEvent.keyboard("{ArrowDown}");
@@ -174,86 +189,94 @@ describe("use-datalist", () => {
 
     expect(input.value).toBe("");
     expect(options[0].selected).toBe(false);
-    expect(datalist.value).toBe(null);
+    expect(changes).toEqual([]);
     expect(datalist.matches(":popover-open")).toBe(true);
   });
 
-  describe("value and forms", () => {
-    async function renderForm(fill: "none" | "label" | "value" | "clear" = "none") {
+  it("holds no value and is not a form control", async () => {
+    render(html`
+      <form>
+        <input id="form-fruit" list="form-fruits" name="fruit" aria-label="Fruit" />
+        <use-datalist id="form-fruits" aria-label="Fruits">
+          <use-option value="41">Apple</use-option>
+        </use-datalist>
+      </form>
+    `);
+
+    const form = document.querySelector("form") as HTMLFormElement;
+    const input = document.getElementById("form-fruit") as HTMLInputElement;
+    const datalist = document.querySelector("use-datalist") as UseDatalist;
+    await datalist.updateComplete;
+    input.focus();
+
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+
+    expect("value" in datalist).toBe(false);
+    expect(Array.from(new FormData(form).entries())).toEqual([["fruit", "41"]]);
+  });
+
+  describe("fill", () => {
+    async function renderTasks(fill: "none" | "label" | "value" | "clear") {
       render(html`
-        <form>
-          <input id="task-search" list="task-search-list" name="q" aria-label="Search tasks" />
-          <use-datalist id="task-search-list" name="task_id" fill=${fill} aria-label="Tasks">
-            <use-option value="41">JPC-6 Glue the legs</use-option>
-            <use-option value="42" selected>JPC-7 Sand the walnut top</use-option>
-          </use-datalist>
-        </form>
+        <input id="task-search" list="task-search-list" aria-label="Search tasks" />
+        <use-datalist id="task-search-list" fill=${fill} aria-label="Tasks">
+          <use-option value="41">JPC-6 Glue the legs</use-option>
+          <use-option value="42">JPC-7 Sand the walnut top</use-option>
+        </use-datalist>
       `);
 
-      const form = document.querySelector("form") as HTMLFormElement;
       const input = document.getElementById("task-search") as HTMLInputElement;
       const datalist = document.querySelector("use-datalist") as UseDatalist;
       await datalist.updateComplete;
       const options = Array.from(datalist.querySelectorAll<UseOption>("use-option"));
-      return { form, input, datalist, options };
+      return { input, datalist, options };
     }
 
-    it("submits the selected option's value under its name, beside the input's own text", async () => {
-      const { form, datalist } = await renderForm();
-
-      expect(datalist.form).toBe(form);
-      expect(new FormData(form).get("task_id")).toBe("42");
-      expect(new FormData(form).get("q")).toBe("");
-    });
-
-    it("submits the picked option's id while the input keeps the search text", async () => {
-      const { form, input } = await renderForm();
+    it("keeps the search text when fill is none, handing over the id through use-pick", async () => {
+      const { input, datalist } = await renderTasks("none");
+      let pickedValue: string | null = null;
+      datalist.addEventListener("use-pick", (event) => {
+        pickedValue = (event.target as UseOption).value;
+      });
+      const changes: Event[] = [];
+      input.addEventListener("change", (event) => changes.push(event));
       input.focus();
 
       await userEvent.keyboard("glue");
       await userEvent.keyboard("{ArrowDown}{Enter}");
 
-      expect(new FormData(form).get("task_id")).toBe("41");
+      expect(pickedValue).toBe("41");
       expect(input.value).toBe("glue");
+      expect(changes).toEqual([]);
     });
 
-    it("shows the picked option's text when fill is label, and clears the pick on new typing", async () => {
-      const { form, input, datalist } = await renderForm("label");
+    it("shows the picked option's text when fill is label", async () => {
+      const { input } = await renderTasks("label");
       input.focus();
 
       await userEvent.keyboard("{ArrowDown}{Enter}");
-      expect(input.value).toBe("JPC-6 Glue the legs");
-      expect(datalist.value).toBe("41");
 
-      await userEvent.keyboard("x");
-      expect(datalist.value).toBe(null);
-      expect(new FormData(form).get("task_id")).toBe(null);
+      expect(input.value).toBe("JPC-6 Glue the legs");
     });
 
-    it("picks by value when value is set, without firing use-change", async () => {
-      const { form, input, datalist, options } = await renderForm("label");
-      let changes = 0;
-      datalist.addEventListener("use-change", () => changes++);
-
-      datalist.value = "41";
-
-      expect(options[0].selected).toBe(true);
-      expect(options[1].selected).toBe(false);
-      expect(input.value).toBe("JPC-6 Glue the legs");
-      expect(new FormData(form).get("task_id")).toBe("41");
-      expect(changes).toBe(0);
-    });
-
-    it("empties the input after a pick when fill is clear, keeping the picked value", async () => {
-      const { form, input, datalist } = await renderForm("clear");
+    it("empties the input after a pick when fill is clear", async () => {
+      const { input } = await renderTasks("clear");
       input.focus();
 
       await userEvent.keyboard("glue");
       await userEvent.keyboard("{ArrowDown}{Enter}");
 
       expect(input.value).toBe("");
-      expect(datalist.value).toBe("41");
-      expect(new FormData(form).get("task_id")).toBe("41");
+    });
+
+    it("puts the picked option's value in the input when fill is value", async () => {
+      const { input } = await renderTasks("value");
+      input.focus();
+
+      await userEvent.keyboard("glue");
+      await userEvent.keyboard("{ArrowDown}{Enter}");
+
+      expect(input.value).toBe("41");
     });
 
     it("fills the value by default, falling back to an option's text when it has no value", async () => {
@@ -279,17 +302,20 @@ describe("use-datalist", () => {
       expect(input.value).toBe("JPC-7 Sand the walnut top");
     });
 
-    it("puts the picked option's value in the input when fill is value", async () => {
-      const { form, input, datalist } = await renderForm("value");
+    it("fires the input's own input and change events when a pick changes its text", async () => {
+      const { input } = await renderTasks("label");
+      const events: Event[] = [];
+      input.addEventListener("input", (event) => events.push(event));
+      input.addEventListener("change", (event) => events.push(event));
       input.focus();
 
-      await userEvent.keyboard("glue");
       await userEvent.keyboard("{ArrowDown}{Enter}");
-      expect(input.value).toBe("41");
-      expect(new FormData(form).get("task_id")).toBe("41");
 
-      await userEvent.keyboard("2");
-      expect(datalist.value).toBe(null);
+      expect(events.map((event) => event.type)).toEqual(["input", "change"]);
+      expect(events[0]).toBeInstanceOf(InputEvent);
+      expect((events[0] as InputEvent).inputType).toBe("insertReplacementText");
+      expect(events[0].bubbles).toBe(true);
+      expect(events[1].bubbles).toBe(true);
     });
 
     it("fires input on the input when fill changes its text, without reopening the list", async () => {
@@ -314,29 +340,6 @@ describe("use-datalist", () => {
 
       expect(seen).toEqual(["a", "ap", ""]);
       expect(datalist.matches(":popover-open")).toBe(false);
-    });
-
-    it("leaves the text alone when value is set from script and fill is clear", async () => {
-      const { input, datalist } = await renderForm("clear");
-      input.value = "glue";
-
-      datalist.value = "41";
-
-      expect(input.value).toBe("glue");
-      expect(datalist.value).toBe("41");
-    });
-
-    it("goes back to the option marked selected in markup when the form resets", async () => {
-      const { form, input, datalist } = await renderForm();
-      input.focus();
-
-      await userEvent.keyboard("{ArrowDown}{Enter}");
-      expect(datalist.value).toBe("41");
-
-      form.reset();
-
-      expect(datalist.value).toBe("42");
-      expect(new FormData(form).get("task_id")).toBe("42");
     });
   });
 
@@ -601,11 +604,13 @@ describe("use-datalist", () => {
     it("still picks a clicked option in a scrolling list and keeps focus in the input", async () => {
       const { input, datalist } = await renderScrollingDatalist(null);
       const option = datalist.options[1];
+      const picks: EventTarget[] = [];
+      datalist.addEventListener("use-pick", (event) => picks.push(event.target!));
       input.focus();
 
       await userEvent.click(option);
 
-      expect(datalist.value).toBe("Fruit 1");
+      expect(picks).toEqual([option]);
       expect(document.activeElement).toBe(input);
     });
   });

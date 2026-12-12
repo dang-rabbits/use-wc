@@ -41,14 +41,19 @@ import type { UseOption } from "../use-option/use-option";
  *   wrapping at the ends. Alt+ArrowDown opens it without moving, and Alt+ArrowUp closes it.
  * - Moving the pointer over an option makes it the active option, so the pointer and the
  *   keyboard never highlight two different options.
- * - Enter or a click picks the option: it fires `use-change`, and unless that's canceled, marks
- *   the option selected and closes the list.
+ * - Enter or a click picks the option: it fires `use-pick` on the option, and unless that's
+ *   canceled, fills the input and closes the list.
  * - In a popover, Escape closes the list, and so does focus leaving the input.
  *
- * Picking hands over the option's value, such as a record's id, never its visible text. The
- * datalist is a form control of its own: give it a `name` and the picked option's value is
- * submitted with the form, under that name, alongside whatever the input itself submits. An
- * option's value is its `value` attribute, or its text when it has none.
+ * Like a native `<datalist>`, it holds no value of its own: the input owns the value, and the
+ * datalist only offers choices for it. A pick fires `use-pick` on the picked option, bubbling, so
+ * `event.target` is the option and `event.target.value` its value, such as a record's id. An
+ * option's value is its `value` attribute, or its text when it has none. To submit an id the input
+ * doesn't show, keep it yourself, for example in a hidden input set on `use-pick`.
+ *
+ * The datalist never marks an option selected either. Setting an option's `selected`, which sets
+ * its `aria-selected`, is the page's to do, for a field that marks its current choice. The theme
+ * hides the options' checkmarks, and the room for them, since a pick leaves nothing selected.
  *
  * `fill` sets what the input holds after a pick:
  *
@@ -59,15 +64,22 @@ import type { UseOption } from "../use-option/use-option";
  * - `none` leaves the text as the user typed it, for a search box that picks a record.
  * - `clear` empties the input, for a search box that's ready for the next search.
  *
- * After `label` or `value`, typing again clears the pick, since the text no longer matches it.
- * Whenever a pick changes the input's text, the datalist fires a bubbling `input` event on the
- * input, so a page that filters the options on `input` resets its filter to match.
+ * Whenever a pick changes the input's text, the datalist fires the input's own `input` event, an
+ * `InputEvent` with `inputType` `"insertReplacementText"`, and then its `change` event, the same as
+ * a native `<datalist>` pick, so a page that filters the options on `input` resets its filter to
+ * match.
  *
  * ```html
  * <input aria-label="Search tasks" list="tasks" />
- * <use-datalist id="tasks" name="task_id" aria-label="Tasks">
+ * <input type="hidden" name="task_id" />
+ * <use-datalist id="tasks" fill="none" aria-label="Tasks">
  *   <use-option value="42">JPC-7 Sand the walnut top</use-option>
  * </use-datalist>
+ * <script>
+ *   document.getElementById("tasks").addEventListener("use-pick", (event) => {
+ *     document.querySelector("[name=task_id]").value = event.target.value;
+ *   });
+ * </script>
  * ```
  *
  * By default the list sits in the page flow and is always expanded, for a search box with its
@@ -83,11 +95,9 @@ import type { UseOption } from "../use-option/use-option";
  *   Escape from reaching anything around it.
  *
  * @slot default `use-option` elements, optionally grouped in `[role="group"]` elements.
- * @fires use-change - An option was picked. `detail.value` is its value and `detail.option` the
- * option. Cancel it to keep the option unselected, the form value and input text unchanged and the
- * list open.
+ * @fires use-pick - Fired on the picked `use-option` and bubbles, so `event.target.value` is its
+ * value. Cancel it to leave the input's text unchanged and the list open.
  * @state expanded `use-datalist:state(expanded)`: The list is showing.
- * @attr name - The name the picked option's value is submitted under in a form.
  * @attr fill `"value" | "label" | "none" | "clear"`: What the input holds after a pick. `value`,
  * the default, shows the option's value, or its text when it has no `value`; `label` shows its
  * text; `none` keeps the typed text; `clear` empties it.
@@ -99,11 +109,6 @@ import type { UseOption } from "../use-option/use-option";
  */
 @customElement("use-datalist")
 export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-datalist") {
-  static formAssociated = true;
-
-  @property({ reflect: true })
-  name?: string;
-
   @property({ reflect: true })
   fill: "value" | "label" | "none" | "clear" = "value";
 
@@ -139,30 +144,6 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
     if (this.#navigation) {
       this.#navigation.activeOption = option;
     }
-  }
-
-  /**
-   * The picked option's value, or `null` when nothing has been picked. Setting it picks the option
-   * with that value without firing `use-change`, or clears the pick when none matches.
-   */
-  get value(): string | null {
-    return this.options.find((option) => option.selected)?.value ?? null;
-  }
-
-  set value(value: string | null) {
-    const option = this.options.find((candidate) => candidate.value === value) ?? null;
-    this.#select(option);
-
-    const text = option ? this.#filledText(option) : null;
-
-    if (text !== null && this.fill !== "clear") {
-      this.#setInputText(text);
-    }
-  }
-
-  /** The form the datalist belongs to, if any. */
-  get form() {
-    return this.internals.form;
   }
 
   /** Whether the list is showing. */
@@ -207,8 +188,6 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
   }
 
   firstUpdated() {
-    this.internals.setFormValue(this.value);
-
     if (!this.input) {
       this.#detachInput();
       this.#attachInput();
@@ -340,20 +319,13 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
   }
 
   #pick(option: UseOption) {
-    const proceed = this.dispatchEvent(
-      new CustomEvent("use-change", {
-        detail: { value: option.value, option },
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
+    const proceed = option.dispatchEvent(
+      new Event("use-pick", { bubbles: true, composed: true, cancelable: true }),
     );
 
     if (!proceed) {
       return;
     }
-
-    this.#select(option);
 
     const text = this.#filledText(option);
 
@@ -362,13 +334,6 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
     }
 
     this.hide();
-  }
-
-  #select(option: UseOption | null) {
-    this.options.forEach((candidate) => {
-      candidate.selected = candidate === option;
-    });
-    this.internals.setFormValue(option?.value ?? null);
   }
 
   #filledText(option: UseOption): string | null {
@@ -391,16 +356,15 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
 
     this.input.value = text;
     this.#settingInputText = true;
-    this.input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    this.input.dispatchEvent(
+      new InputEvent("input", {
+        bubbles: true,
+        composed: true,
+        inputType: "insertReplacementText",
+      }),
+    );
     this.#settingInputText = false;
-  }
-
-  formResetCallback() {
-    this.#select(this.options.find((option) => option.hasAttribute("selected")) ?? null);
-  }
-
-  formStateRestoreCallback(state: string | null) {
-    this.#select(this.options.find((option) => option.value === state) ?? null);
+    this.input.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   #handleInputKeyDown = (event: KeyboardEvent) => {
@@ -441,10 +405,6 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
   #handleInput = () => {
     if (this.#settingInputText) {
       return;
-    }
-
-    if ((this.fill === "label" || this.fill === "value") && this.value !== null) {
-      this.#select(null);
     }
 
     this.show();
@@ -522,5 +482,9 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
 declare global {
   interface HTMLElementTagNameMap {
     "use-datalist": UseDatalist;
+  }
+
+  interface HTMLElementEventMap {
+    "use-pick": Event;
   }
 }

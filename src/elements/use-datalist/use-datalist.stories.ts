@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import { UseDatalist } from "./use-datalist";
+import type { UseOption } from "../use-option/use-option";
 import "../use-option/use-option";
 
 const fruits = ["Apple", "Apricot", "Banana", "Blueberry", "Cherry", "Grape", "Lemon", "Mango"];
@@ -21,16 +22,39 @@ const tasks = [
   { id: "43", code: "JPC-8", name: "Oil the finish" },
 ];
 
-function showPickedValue(event: Event) {
-  const datalist = event.currentTarget as UseDatalist;
+function showTaskId(form: HTMLFormElement) {
+  const output = form.querySelector("output");
 
-  requestAnimationFrame(() => {
-    const output = datalist.parentElement?.querySelector("output");
+  if (output) {
+    output.value = new FormData(form).get("task_id")?.toString() ?? "";
+  }
+}
 
-    if (output && datalist.form && datalist.name) {
-      output.value = new FormData(datalist.form).get(datalist.name)?.toString() ?? "";
-    }
-  });
+function keepPickedId(event: Event) {
+  const option = event.target as UseOption;
+  const form = option.closest("form");
+  const taskId = form?.elements.namedItem("task_id") as HTMLInputElement | null;
+
+  if (form && taskId) {
+    taskId.value = option.value ?? "";
+    showTaskId(form);
+  }
+}
+
+function filterAndForgetId(event: Event) {
+  filterOptions(event);
+
+  if ((event as InputEvent).inputType === "insertReplacementText") {
+    return;
+  }
+
+  const input = event.target as HTMLInputElement;
+  const taskId = input.form?.elements.namedItem("task_id") as HTMLInputElement | null;
+
+  if (input.form && taskId) {
+    taskId.value = "";
+    showTaskId(input.form);
+  }
 }
 
 function filterAndActivateFirst(event: Event) {
@@ -89,16 +113,18 @@ export const ActivateFirstMatch: Story = {
 
 /**
  * Without `popover` the list stays in the page flow and always expanded, for a search box with
- * its results underneath, such as a picker inside a dialog. Picking checks the option and hands
- * over its value, the task id read back below, while `fill="none"` keeps the search text as typed.
- * The default `fill="value"` puts the picked value in the input, `fill="label"` the picked
- * option's text, and `fill="clear"` empties it after each pick.
+ * its results underneath, such as a picker inside a dialog. A pick fires `use-pick` on the
+ * option, and the page keeps its value, the task id, in a hidden input read back below, while
+ * `fill="none"` keeps the search text as typed. The default `fill="value"` puts the picked value
+ * in the input, `fill="label"` the picked option's text, and `fill="clear"` empties it after each
+ * pick.
  */
 export const AlwaysVisible: Story = {
   render: () => html`
     <form @submit=${(event: Event) => event.preventDefault()}>
       <input type="search" name="q" aria-label="Search tasks" @input=${filterOptions} />
-      <use-datalist name="task_id" fill="none" aria-label="Tasks" @use-change=${showPickedValue}>
+      <input type="hidden" name="task_id" />
+      <use-datalist fill="none" aria-label="Tasks" @use-pick=${keepPickedId}>
         ${tasks.map(
           (task) => html`<use-option value=${task.id}>${task.code} ${task.name}</use-option>`,
         )}
@@ -109,9 +135,10 @@ export const AlwaysVisible: Story = {
 };
 
 /**
- * A search box that picks a record by id. The datalist's `name` submits the picked option's
- * value with the form, and `fill="none"` leaves the search text as typed, so the
- * id never shows in the input. The output below reads the form data back after each pick.
+ * A search box that picks a record by id. The datalist holds no value, so the page keeps the
+ * picked option's value in a hidden input on `use-pick`, and `fill="none"` leaves the search text
+ * as typed, so the id never shows in the input. The output below reads the form data back after
+ * each pick.
  */
 export const PickById: Story = {
   render: (_args, context) => html`
@@ -123,13 +150,13 @@ export const PickById: Story = {
         name="q"
         @input=${filterOptions}
       />
+      <input type="hidden" name="task_id" />
       <use-datalist
         id="${context.id}-search-list"
         popover
-        name="task_id"
         fill="none"
         aria-label="Tasks"
-        @use-change=${showPickedValue}
+        @use-pick=${keepPickedId}
       >
         ${tasks.map(
           (task) => html`<use-option value=${task.id}>${task.code} ${task.name}</use-option>`,
@@ -155,21 +182,22 @@ export const ManualPopover: Story = {
 };
 
 /**
- * `fill="label"` shows the picked option's text in the input while the form still submits its
- * value. Typing again clears the pick, since the text no longer names it.
+ * `fill="label"` shows the picked option's text in the input while the page keeps its value in a
+ * hidden input. The page forgets the id when the user types again, since the text no longer names
+ * it, and skips the `input` event a pick fires, whose `inputType` is `"insertReplacementText"`.
  */
 export const FillLabel: Story = {
   render: (_args, context) => html`
     <form @submit=${(event: Event) => event.preventDefault()}>
       <label for="${context.id}-task">Task</label>
-      <input id="${context.id}-task" list="${context.id}-task-list" @input=${filterOptions} />
+      <input id="${context.id}-task" list="${context.id}-task-list" @input=${filterAndForgetId} />
+      <input type="hidden" name="task_id" />
       <use-datalist
         id="${context.id}-task-list"
         popover
-        name="task_id"
         fill="label"
         aria-label="Tasks"
-        @use-change=${showPickedValue}
+        @use-pick=${keepPickedId}
       >
         ${tasks.map(
           (task) => html`<use-option value=${task.id}>${task.code} ${task.name}</use-option>`,
@@ -181,22 +209,22 @@ export const FillLabel: Story = {
 };
 
 /**
- * `fill="clear"` empties the input after each pick, ready for the next search, while the form
- * still submits the picked value. The datalist fires `input` on the input when it clears it, so
- * the page's filter resets and every option shows again.
+ * `fill="clear"` empties the input after each pick, ready for the next search, while the page
+ * keeps the picked value in a hidden input. The datalist fires `input` and `change` on the input
+ * when it clears it, so the page's filter resets and every option shows again.
  */
 export const FillClear: Story = {
   render: (_args, context) => html`
     <form @submit=${(event: Event) => event.preventDefault()}>
       <label for="${context.id}-task">Task</label>
       <input id="${context.id}-task" list="${context.id}-task-list" @input=${filterOptions} />
+      <input type="hidden" name="task_id" />
       <use-datalist
         id="${context.id}-task-list"
         popover
-        name="task_id"
         fill="clear"
         aria-label="Tasks"
-        @use-change=${showPickedValue}
+        @use-pick=${keepPickedId}
       >
         ${tasks.map(
           (task) => html`<use-option value=${task.id}>${task.code} ${task.name}</use-option>`,
