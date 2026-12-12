@@ -96,18 +96,6 @@
     --usewc-color-popover-menu-item-text: var(--usewc-color-popover-menu-item-text-hover);
   }
 
-  /* A popover list closes on a pick, so its options don't show a checkmark or keep room for one,
-   lining their text up with menu items. */
-  use-datalist[popover] use-option::part(selected-indicator),
-  use-datalist[popover] use-option::part(deselected-indicator) {
-    display: none;
-  }
-
-  use-theme-escape use-datalist[popover] use-option::part(selected-indicator),
-  use-theme-escape use-datalist[popover] use-option::part(deselected-indicator) {
-    all: revert-layer;
-  }
-
   use-listbox-input {
     --usewc-effect-outline-width: 0;
 

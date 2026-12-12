@@ -1,6 +1,8 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import createId from "../../utils/create-id";
+
+const WITHOUT_INDICATOR_ATTRIBUTE = "data-usewc-without-indicator";
 import { AnchoredPopoverElement } from "../../utils/anchored-popover-element";
 import { ActiveDescendantController } from "../../utils/active-descendant-controller";
 import type { UseOption } from "../use-option/use-option";
@@ -51,9 +53,9 @@ import type { UseOption } from "../use-option/use-option";
  * option's value is its `value` attribute, or its text when it has none. To submit an id the input
  * doesn't show, keep it yourself, for example in a hidden input set on `use-pick`.
  *
- * The datalist never marks an option selected either. Setting an option's `selected`, which sets
- * its `aria-selected` and its checkmark, is the page's to do, for a field that marks its current
- * choice.
+ * The options show no checkmark or room for one, since a pick leaves nothing selected. The
+ * datalist never marks an option selected; setting an option's `selected`, which sets its
+ * `aria-selected`, is the page's to do.
  *
  * `fill` sets what the input holds after a pick:
  *
@@ -175,6 +177,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
       attributes: true,
       attributeFilter: ["hidden", "disabled", "aria-disabled", "inert", "popover"],
     });
+    this.#prepareOptions();
     this.#attachInput();
   }
 
@@ -313,7 +316,12 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
     return this.getAttribute("popover") === "manual";
   }
 
+  #prepareOptions() {
+    this.options.forEach((option) => option.setAttribute(WITHOUT_INDICATOR_ATTRIBUTE, ""));
+  }
+
   #handleOptionsChange() {
+    this.#prepareOptions();
     this.#navigation?.sync();
     this.#syncExpanded();
   }

@@ -68,6 +68,28 @@ describe("use-datalist", () => {
     expect(page.getByRole("listbox", { name: "Fruits" }).element()).toBe(datalist);
   });
 
+  it("shows no checkmark on its options, including ones added later", async () => {
+    render(html`
+      <input id="indicator-fruit" list="indicator-fruits" aria-label="Fruit" />
+      <use-datalist id="indicator-fruits" aria-label="Fruits">
+        <use-option>Apple</use-option>
+        <use-option selected>Banana</use-option>
+      </use-datalist>
+    `);
+
+    const datalist = document.querySelector("use-datalist") as UseDatalist;
+    await datalist.updateComplete;
+    datalist.insertAdjacentHTML("beforeend", "<use-option>Cherry</use-option>");
+    await new Promise((resolve) => setTimeout(resolve));
+    await datalist.options[2].updateComplete;
+
+    const indicators = datalist.options.flatMap((option) =>
+      Array.from(option.shadowRoot!.querySelectorAll('slot[name$="selected-indicator"]')),
+    );
+    expect(indicators).toHaveLength(6);
+    expect(indicators.every((slot) => getComputedStyle(slot).display === "none")).toBe(true);
+  });
+
   it("hides options with the hidden attribute despite the theme's display", async () => {
     const { input, datalist, options } = await renderDatalist();
     options[0].hidden = true;
