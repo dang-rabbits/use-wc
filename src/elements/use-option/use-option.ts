@@ -274,7 +274,7 @@ export class UseOption extends LitElement {
       gap: 0.5em;
     }
 
-    :host(:is([data-usewc-selection-control], [data-usewc-without-indicator]))
+    :host([data-usewc-selection-control])
       :is(slot[name="selected-indicator"], slot[name="deselected-indicator"]) {
       display: none;
     }

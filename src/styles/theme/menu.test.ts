@@ -106,6 +106,25 @@ describe("menu", () => {
     expect(background(items[0])).toBe(restingBackground);
   });
 
+  it("hides checkmarks in an always-visible datalist too", async () => {
+    render(html`
+      <input id="visible-fruit" list="visible-fruits" aria-label="Fruit" />
+      <use-datalist id="visible-fruits" aria-label="Fruits">
+        <use-option>Apple</use-option>
+        <use-option selected>Banana</use-option>
+      </use-datalist>
+    `);
+
+    const datalist = document.getElementById("visible-fruits") as UseDatalist;
+    await datalist.updateComplete;
+    const indicators = datalist.options.flatMap((option) =>
+      Array.from(option.shadowRoot!.querySelectorAll('slot[name$="selected-indicator"]')),
+    );
+
+    expect(indicators).toHaveLength(4);
+    expect(indicators.every((slot) => getComputedStyle(slot).display === "none")).toBe(true);
+  });
+
   it("gives an open datalist popover the menu's padding, not the generic popover reset", async () => {
     render(html`
       <use-menu aria-label="Menu" popover id="padding-menu">

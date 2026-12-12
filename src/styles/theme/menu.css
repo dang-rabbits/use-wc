@@ -96,6 +96,18 @@
     --usewc-color-popover-menu-item-text: var(--usewc-color-popover-menu-item-text-hover);
   }
 
+  /* A pick leaves nothing selected, so datalist options don't show a checkmark or keep room for one,
+   lining their text up with menu items. */
+  use-datalist use-option::part(selected-indicator),
+  use-datalist use-option::part(deselected-indicator) {
+    display: none;
+  }
+
+  use-theme-escape use-datalist use-option::part(selected-indicator),
+  use-theme-escape use-datalist use-option::part(deselected-indicator) {
+    all: revert-layer;
+  }
+
   use-listbox-input {
     --usewc-effect-outline-width: 0;
 
