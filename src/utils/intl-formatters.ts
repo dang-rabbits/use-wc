@@ -8,11 +8,31 @@ export type DurationUnit =
   | "hours"
   | "minutes"
   | "seconds"
-  | "milliseconds";
+  | "milliseconds"
+  | "microseconds"
+  | "nanoseconds";
 
-export type DurationFormatOptions = {
-  style?: "long" | "short" | "narrow" | "digital";
-} & Partial<Record<`${DurationUnit}Display`, "auto" | "always">>;
+type DurationUnitStyle = "long" | "short" | "narrow";
+
+/** Options for `Intl.DurationFormat`, as listed on MDN. */
+export interface DurationFormatOptions extends Partial<
+  Record<`${DurationUnit}Display`, "auto" | "always">
+> {
+  localeMatcher?: "lookup" | "best fit";
+  numberingSystem?: string;
+  style?: DurationUnitStyle | "digital";
+  years?: DurationUnitStyle;
+  months?: DurationUnitStyle;
+  weeks?: DurationUnitStyle;
+  days?: DurationUnitStyle;
+  hours?: DurationUnitStyle | "numeric" | "2-digit";
+  minutes?: DurationUnitStyle | "numeric" | "2-digit";
+  seconds?: DurationUnitStyle | "numeric" | "2-digit";
+  milliseconds?: DurationUnitStyle | "numeric";
+  microseconds?: DurationUnitStyle | "numeric";
+  nanoseconds?: DurationUnitStyle | "numeric";
+  fractionalDigits?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+}
 
 export interface DurationFormatPart {
   type: string;
@@ -23,17 +43,25 @@ export interface DurationFormatPart {
 export interface DurationFormat {
   format(duration: Partial<Record<DurationUnit, number>>): string;
   formatToParts(duration: Partial<Record<DurationUnit, number>>): DurationFormatPart[];
+  resolvedOptions(): DurationFormatOptions & { locale: string };
 }
 
-const DurationFormatConstructor = (
-  Intl as unknown as {
-    DurationFormat: FormatterConstructor<DurationFormatOptions | undefined, DurationFormat>;
-  }
-).DurationFormat;
+type FormatterCache = Map<unknown, Map<string, unknown>>;
 
-const formattersByConstructor = new Map<unknown, Map<string, unknown>>();
+const FORMATTER_CACHE = Symbol.for("use-wc.intl-formatters");
+const formattersByConstructor: FormatterCache = ((
+  globalThis as { [FORMATTER_CACHE]?: FormatterCache }
+)[FORMATTER_CACHE] ??= new Map());
 
-function cachedFormatter<Options, Formatter>(
+function optionsKey(options: object | undefined) {
+  if (!options) return "{}";
+  const sortedEntries = Object.entries(options)
+    .filter(([, value]) => value !== undefined)
+    .sort(([firstKey], [secondKey]) => (firstKey < secondKey ? -1 : 1));
+  return JSON.stringify(sortedEntries);
+}
+
+function cachedFormatter<Options extends object | undefined, Formatter>(
   Constructor: FormatterConstructor<Options, Formatter>,
   locale: string,
   options: Options,
@@ -43,7 +71,7 @@ function cachedFormatter<Options, Formatter>(
     formatters = new Map();
     formattersByConstructor.set(Constructor, formatters);
   }
-  const cacheKey = `${locale} ${JSON.stringify(options ?? {})}`;
+  const cacheKey = `${locale} ${optionsKey(options)}`;
   let formatter = formatters.get(cacheKey);
   if (!formatter) {
     formatter = new Constructor(locale, options);
@@ -72,8 +100,21 @@ export function displayNames(locale: string, options: Intl.DisplayNamesOptions) 
   return cachedFormatter(Intl.DisplayNames, locale, options);
 }
 
-/** A shared `Intl.DurationFormat` for this locale and options, created once. */
+/**
+ * A shared `Intl.DurationFormat` for this locale and options, created once. Throws a `TypeError` in
+ * browsers without `Intl.DurationFormat`; check `"DurationFormat" in Intl` first to fall back.
+ */
 export function durationFormat(locale: string, options?: DurationFormatOptions) {
+  const DurationFormatConstructor = (
+    Intl as unknown as {
+      DurationFormat?: FormatterConstructor<DurationFormatOptions | undefined, DurationFormat>;
+    }
+  ).DurationFormat;
+  if (!DurationFormatConstructor) {
+    throw new TypeError(
+      'use-wc: Intl.DurationFormat isn\'t supported in this browser. Check `"DurationFormat" in Intl` before calling durationFormat.',
+    );
+  }
   return cachedFormatter(DurationFormatConstructor, locale, options);
 }
 

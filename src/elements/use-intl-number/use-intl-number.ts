@@ -1,19 +1,7 @@
 import { css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { UseLocaleElement } from "../use-locale-element/use-locale-element";
-import { numberFormat } from "../../utils/intl-formatters";
-
-type NumberStyle = "decimal" | "percent" | "currency" | "unit";
-type CurrencyDisplay = "symbol" | "narrowSymbol" | "code" | "name";
-type CurrencySign = "standard" | "accounting";
-type SignDisplay = "auto" | "always" | "exceptZero" | "never";
-type UnitDisplay = "short" | "narrow" | "long";
-
-const NUMBER_STYLES: NumberStyle[] = ["decimal", "percent", "currency", "unit"];
-const CURRENCY_DISPLAYS: CurrencyDisplay[] = ["symbol", "narrowSymbol", "code", "name"];
-const CURRENCY_SIGNS: CurrencySign[] = ["standard", "accounting"];
-const SIGN_DISPLAYS: SignDisplay[] = ["auto", "always", "exceptZero", "never"];
-const UNIT_DISPLAYS: UnitDisplay[] = ["short", "narrow", "long"];
+import { formatNumberParts } from "../../utils/format-number";
 
 /**
  * Displays a localized, human-readable representation of a number using
@@ -58,90 +46,19 @@ export class UseIntlNumber extends UseLocaleElement {
   @property({ type: String }) unitdisplay?: string;
   @property({ type: String }) signdisplay?: string;
 
-  #resolveNumberStyle(): NumberStyle {
-    return NUMBER_STYLES.includes(this.numberstyle as NumberStyle)
-      ? (this.numberstyle as NumberStyle)
-      : "decimal";
-  }
-
-  #resolveCurrencyDisplay(): CurrencyDisplay {
-    return CURRENCY_DISPLAYS.includes(this.currencydisplay as CurrencyDisplay)
-      ? (this.currencydisplay as CurrencyDisplay)
-      : "symbol";
-  }
-
-  #resolveCurrencySign(): CurrencySign {
-    return CURRENCY_SIGNS.includes(this.currencysign as CurrencySign)
-      ? (this.currencysign as CurrencySign)
-      : "standard";
-  }
-
-  #resolveUnitDisplay(): UnitDisplay {
-    return UNIT_DISPLAYS.includes(this.unitdisplay as UnitDisplay)
-      ? (this.unitdisplay as UnitDisplay)
-      : "short";
-  }
-
-  #resolveSignDisplay(): SignDisplay {
-    return SIGN_DISPLAYS.includes(this.signdisplay as SignDisplay)
-      ? (this.signdisplay as SignDisplay)
-      : "auto";
-  }
-
-  #resolveOptions(style: NumberStyle): Intl.NumberFormatOptions | null {
-    if (style === "currency") {
-      if (!this.currency) return null;
-      return {
-        style,
-        currency: this.currency,
-        currencyDisplay: this.#resolveCurrencyDisplay(),
-        currencySign: this.#resolveCurrencySign(),
-        signDisplay: this.#resolveSignDisplay(),
-      };
-    }
-
-    if (style === "unit") {
-      if (!this.unit) return null;
-      return {
-        style,
-        unit: this.unit,
-        unitDisplay: this.#resolveUnitDisplay(),
-        signDisplay: this.#resolveSignDisplay(),
-      };
-    }
-
-    return {
-      style,
-      signDisplay: this.#resolveSignDisplay(),
-    };
-  }
-
-  #computeFormatted(): { valueAttr: string; text: string } | null {
-    const value = this.value ?? "";
-    const locale = this.locale;
-
-    if (!value || value.trim() === "") return null;
-
-    const amount = Number(value);
-    if (isNaN(amount)) return null;
-
-    const options = this.#resolveOptions(this.#resolveNumberStyle());
-    if (!options) return null;
-
-    try {
-      return {
-        valueAttr: String(amount),
-        text: numberFormat(locale, options).format(amount),
-      };
-    } catch {
-      return null;
-    }
-  }
-
   render() {
-    const result = this.#computeFormatted();
+    const result = formatNumberParts(this.value, {
+      numberstyle: this.numberstyle,
+      currency: this.currency,
+      currencydisplay: this.currencydisplay,
+      currencysign: this.currencysign,
+      unit: this.unit,
+      unitdisplay: this.unitdisplay,
+      signdisplay: this.signdisplay,
+      lang: this.locale,
+    });
     if (!result) return html`<data></data>`;
-    return html`<data value=${result.valueAttr}>${result.text}</data>`;
+    return html`<data value=${result.value}>${result.text}</data>`;
   }
 }
 

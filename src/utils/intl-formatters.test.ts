@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vite-plus/test";
-import { dateTimeFormat, numberFormat, pluralRules } from "./intl-formatters";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { dateTimeFormat, durationFormat, numberFormat, pluralRules } from "./intl-formatters";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("intl formatters", () => {
   it("returns the same formatter for the same locale and options", () => {
@@ -21,5 +25,24 @@ describe("intl formatters", () => {
     expect(
       dateTimeFormat("fr", { month: "long", timeZone: "UTC" }).format(Date.UTC(2024, 0, 1)),
     ).toBe("janvier");
+  });
+
+  it("returns the same formatter for options in a different order", () => {
+    expect(dateTimeFormat("fr", { month: "long", year: "numeric" })).toBe(
+      dateTimeFormat("fr", { year: "numeric", month: "long" }),
+    );
+  });
+
+  it("keeps one cache for every copy of the module", () => {
+    const cache = (globalThis as Record<symbol, Map<unknown, Map<string, unknown>>>)[
+      Symbol.for("use-wc.intl-formatters")
+    ];
+    const formatter = numberFormat("de", { style: "percent" });
+    expect([...cache.get(Intl.NumberFormat)!.values()]).toContain(formatter);
+  });
+
+  it("throws a clear error without Intl.DurationFormat", () => {
+    vi.stubGlobal("Intl", { ...Intl, DurationFormat: undefined });
+    expect(() => durationFormat("en")).toThrow(/Intl\.DurationFormat isn't supported/);
   });
 });
