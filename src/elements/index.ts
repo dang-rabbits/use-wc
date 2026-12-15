@@ -24,3 +24,5 @@ import "./use-avatar/use-avatar";
 import "./use-layout/use-layout";
 import "./use-pattern/use-pattern";
 import "./use-control-set/use-control-set";
+import "./use-selectedcontent/use-selectedcontent";
+import "./use-select-panel/use-select-panel";
