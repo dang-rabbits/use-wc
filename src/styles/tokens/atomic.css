@@ -174,6 +174,7 @@
      checkmark's visual mass sits toward its lower vertex, so it needs the optical nudge to read
      as centred wherever it's masked (use-option, use-treeitem, use-grid selection indicators). */
   --usewc-icon-checkmark: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M5 11L10 16L19 5' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C%2Fsvg%3E");
+  --usewc-icon-warning: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10.27 4L2.6 17.5A2 2 0 0 0 4.33 20.5H19.67A2 2 0 0 0 21.4 17.5L13.73 4A2 2 0 0 0 10.27 4Z' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 9.5V13.5' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='16.75' r='1.25' fill='black'/%3E%3C%2Fsvg%3E");
 
   /** Motion */
   --usewc-transition-duration-fast: 120ms;

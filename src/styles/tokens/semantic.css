@@ -90,11 +90,15 @@
   --usewc-color-form-helper-text: var(--usewc-color-gray-500);
   --usewc-color-form-helper-text-invalid: var(--usewc-color-red-600);
   --usewc-color-form-label-text: var(--usewc-color-gray-700);
+  /* - Effect */
+  --usewc-effect-form-helper-text-invalid-icon-mask-image: var(--usewc-icon-warning);
   /* - Font */
   --usewc-font-form-helper-text-size: var(--usewc-font-size-14);
   --usewc-font-form-label-size: var(--usewc-font-size-16);
   /* - Layout */
   --usewc-layout-form-helper-text-line-height: var(--usewc-line-height-24);
+  --usewc-layout-form-helper-text-invalid-icon-size: 1em;
+  --usewc-layout-form-helper-text-invalid-icon-gap: var(--usewc-space-4);
   --usewc-layout-form-label-line-height: var(--usewc-line-height-24);
   --usewc-layout-form-selector-margin-inline: var(--usewc-space-none);
   --usewc-layout-form-selector-margin-block: calc((1lh - 1em) / 2);
@@ -110,6 +114,7 @@
   --usewc-color-input-text-static: var(--usewc-color-gray-700);
   --usewc-color-input-text-placeholder: var(--usewc-color-gray-400);
   --usewc-color-input-border-invalid: var(--usewc-color-red-600);
+  --usewc-color-input-border-invalid-hover: var(--usewc-color-red-700);
   --usewc-color-input-segment-background-static: transparent;
   --usewc-color-input-segment-background-hover: transparent;
   --usewc-color-input-segment-background-focus: var(--usewc-color-blue-100);
@@ -903,7 +908,8 @@
     --usewc-color-code-text: var(--usewc-color-red-200);
     --usewc-color-input-border-hover: var(--usewc-color-graphite-600);
     --usewc-color-input-border-focus: var(--usewc-color-blue-400);
-    --usewc-color-input-border-invalid: var(--usewc-color-red-300);
+    --usewc-color-input-border-invalid: var(--usewc-color-red-400);
+    --usewc-color-input-border-invalid-hover: var(--usewc-color-red-500);
     /* A pale wash glares on a dark page, so each tone becomes a low-alpha tint of its light
        step over whatever surface it sits on, with the icon lifted to that same light step. */
     --usewc-color-alert-neutral-background: var(--usewc-color-graphite-800);
