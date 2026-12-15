@@ -165,6 +165,7 @@
    * mirror an image's contents, so the two inline-axis values are swapped under `:dir(rtl)` below
    * — a consumer overriding either token gets correct RTL for free.
    */
+  --usewc-icon-caret-block-both: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 2.5L18 10L6 10L12 2.5Z' fill='black' /%3E%3Cpath d='M12 21.5L6 14L18 14L12 21.5Z' fill='black' /%3E%3C/svg%3E");
   --usewc-icon-caret-block-end: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 16L5.0718 8.5L18.9282 8.5L12 16Z' fill='black' /%3E%3C/svg%3E");
   --usewc-icon-caret-block-start: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 8L18.9282 15.5L5.0718 15.5L12 8Z' fill='black' /%3E%3C/svg%3E");
   --usewc-icon-caret-inline-end: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M16 12L8.5 18.9282L8.5 5.0718Z' fill='black' /%3E%3C/svg%3E");

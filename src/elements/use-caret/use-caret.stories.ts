@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { UseCaret } from "./use-caret";
+import type { UseCaretVariant } from "./use-caret";
 import "../use-menu/use-menu";
 
 const meta: Meta<UseCaret> = {
@@ -14,6 +16,7 @@ const meta: Meta<UseCaret> = {
     (story) => {
       UseCaret.icon = undefined;
       UseCaret.nestedIcon = undefined;
+      UseCaret.selectIcon = undefined;
       return story();
     },
   ],
@@ -38,11 +41,11 @@ export const Default: Story = {
   },
 };
 
-function themedTrigger(className: string, label: string) {
+function themedTrigger(className: string, label: string, variant?: UseCaretVariant) {
   const id = `use-caret-theme-${label.toLowerCase().replaceAll(" ", "-")}`;
   return html`
     <button id="${id}-trigger" class=${className} popovertarget="${id}-menu">
-      <use-caret>${label}</use-caret>
+      <use-caret variant=${ifDefined(variant)}>${label}</use-caret>
     </button>
     <use-menu id="${id}-menu" popover aria-label=${label}>
       <button role="menuitem">Open&hellip;</button>
@@ -51,7 +54,10 @@ function themedTrigger(className: string, label: string) {
   `;
 }
 
-/** The caret scales with each button size and takes its color from each button variant. */
+/**
+ * The caret scales with each button size and takes its color from each button variant. The last
+ * row shows the `select` variant's up/down caret.
+ */
 export const Theme: Story = {
   ...Default,
   parameters: { ...Default.parameters, allowTheme: true },
@@ -66,7 +72,28 @@ export const Theme: Story = {
         ${themedTrigger("primary", "Primary")} ${themedTrigger("danger", "Danger")}
         ${themedTrigger("clear", "Clear")} ${themedTrigger("auxiliary", "Auxiliary")}
       </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
+        ${themedTrigger("", "Select", "select")}
+      </div>
     </div>
+  `,
+};
+
+/**
+ * `variant="select"` draws an up/down caret for a trigger that picks one value from a list, such
+ * as an organization switcher. It keeps the default caret's size, color and spacing, and it still
+ * draws up/down when the trigger is nested inside a `use-menu`.
+ */
+export const SelectVariant: Story = {
+  render: () => html`
+    <button id="use-caret-select" popovertarget="use-caret-select-menu">
+      <use-caret variant="select">Acme Co</use-caret>
+    </button>
+    <use-menu id="use-caret-select-menu" popover aria-label="Organizations">
+      <button role="menuitem">Acme Co</button>
+      <button role="menuitem">Globex</button>
+      <button role="menuitem">Initech</button>
+    </use-menu>
   `,
 };
 
