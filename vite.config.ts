@@ -45,6 +45,7 @@ export default {
     entry: {
       "use-wc": "src/use-wc.ts",
       i18n: "src/i18n/i18n.ts",
+      formatters: "src/formatters/formatters.ts",
     },
     dts: true,
     exports: false,

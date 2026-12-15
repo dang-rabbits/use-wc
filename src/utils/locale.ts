@@ -25,6 +25,10 @@ export function subscribeToLocaleChanges(callback: () => void): () => void {
   };
 }
 
+export function resolveDocumentLocale(): string {
+  return document.documentElement.lang || navigator.language || "en-US";
+}
+
 export function resolveLocale(element: HTMLElement): string {
-  return element.lang || document.documentElement.lang || navigator.language || "en-US";
+  return element.lang || resolveDocumentLocale();
 }

@@ -24,6 +24,10 @@
       "types": "./dist/i18n.d.mts",
       "default": "./dist/i18n.mjs"
     },
+    "./formatters": {
+      "types": "./dist/formatters.d.mts",
+      "default": "./dist/formatters.mjs"
+    },
     "./tokens.css": "./dist/tokens.css",
     "./design-system.css": "./dist/design-system.css",
     "./package.json": "./package.json"
