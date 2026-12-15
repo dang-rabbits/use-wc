@@ -61,6 +61,13 @@
       --usewc-color-input-border: var(--usewc-color-input-border-invalid);
     }
 
+    &:where(:user-invalid, [aria-invalid="true"], :has(:is(:user-invalid, [aria-invalid="true"]))) {
+      &:not(:where(:disabled, [aria-disabled="true"], .appearance-input)):hover:not(:focus-within),
+      &:has(input:not(:is(:disabled, [aria-disabled="true"])):hover):not(:focus-within) {
+        --usewc-color-input-border: var(--usewc-color-input-border-invalid-hover);
+      }
+    }
+
     use-theme-escape & {
       all: revert-layer;
     }

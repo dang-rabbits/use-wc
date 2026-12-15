@@ -54,9 +54,27 @@
       line-height: var(--usewc-layout-form-helper-text-line-height);
     }
 
-    &:has(input:is(:user-invalid, [aria-invalid="true"])) {
+    &:has(:is(:user-invalid, [aria-invalid="true"])) {
       > p {
+        position: relative;
+        padding-inline-start: calc(
+          var(--usewc-layout-form-helper-text-invalid-icon-size) + var(--usewc-layout-form-helper-text-invalid-icon-gap)
+        );
         color: var(--usewc-color-form-helper-text-invalid);
+      }
+
+      > p::before {
+        content: "" / "";
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block-start: calc((1lh - var(--usewc-layout-form-helper-text-invalid-icon-size)) / 2);
+        inline-size: var(--usewc-layout-form-helper-text-invalid-icon-size);
+        block-size: var(--usewc-layout-form-helper-text-invalid-icon-size);
+        background-color: currentColor;
+        mask-image: var(--usewc-effect-form-helper-text-invalid-icon-mask-image, none);
+        mask-size: contain;
+        mask-repeat: no-repeat;
+        mask-position: center;
       }
     }
 

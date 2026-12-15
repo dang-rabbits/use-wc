@@ -11,7 +11,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          '`use-field` pairs a `label`, a form control, and an optional helper or error `p` into one themed layout: label above the control, helper text below, switching to the invalid color automatically once the control is `:user-invalid` or carries `aria-invalid="true"`. Like `use-selector`, it is styled by tag name but is **not** a registered custom element, so it needs the design-system stylesheet loaded. It is a pure CSS layout hook, chosen over a class to avoid colliding with an author\'s own field-wrapper class names.',
+          '`use-field` pairs a `label`, a form control, and an optional helper or error `p` into one themed layout: label above the control, helper text below, switching to the invalid color with a failure icon automatically once any control in the field is `:user-invalid` or carries `aria-invalid="true"`. Like `use-selector`, it is styled by tag name but is **not** a registered custom element, so it needs the design-system stylesheet loaded. It is a pure CSS layout hook, chosen over a class to avoid colliding with an author\'s own field-wrapper class names.',
       },
     },
   },
@@ -35,6 +35,52 @@ export const Text: Story = {
         <label for="use-field-text-required">Required</label>
         <input type="text" id="use-field-text-required" placeholder="Enter your name" required />
         <p>* Required | Shows error state when value is removed</p>
+      </use-field>
+    </div>
+  `,
+};
+
+/**
+ * Any invalid control turns the description into error text with a failure icon, whether it is a `textarea`, a `select`, or a custom control such as a button carrying `aria-invalid="true"`. The icon is decorative and hidden from screen readers.
+ */
+export const Invalid: Story = {
+  render: () => html`
+    <div style=${stack}>
+      <use-field>
+        <label for="use-field-invalid-textarea">Notes</label>
+        <textarea
+          id="use-field-invalid-textarea"
+          aria-invalid="true"
+          aria-describedby="use-field-invalid-textarea-error"
+        ></textarea>
+        <p id="use-field-invalid-textarea-error">Notes are required.</p>
+      </use-field>
+      <use-field>
+        <label for="use-field-invalid-select">Size</label>
+        <select
+          id="use-field-invalid-select"
+          aria-invalid="true"
+          aria-describedby="use-field-invalid-select-error"
+        >
+          <option value="">Choose a size</option>
+          <option value="small">Small</option>
+          <option value="large">Large</option>
+        </select>
+        <p id="use-field-invalid-select-error">Choose a size to continue.</p>
+      </use-field>
+      <use-field>
+        <label for="use-field-invalid-button">Date</label>
+        <button
+          type="button"
+          id="use-field-invalid-button"
+          aria-invalid="true"
+          aria-describedby="use-field-invalid-button-error"
+        >
+          Pick a date
+        </button>
+        <p id="use-field-invalid-button-error">
+          Pick a date that is not in the past, so the order can still be delivered on time.
+        </p>
       </use-field>
     </div>
   `,
