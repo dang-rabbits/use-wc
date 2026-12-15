@@ -204,6 +204,227 @@ describe("use-caret", () => {
     }
   });
 
+  describe("select variant", () => {
+    it("renders the up/down caret in the default icon part", async () => {
+      render(html`
+        <button popovertarget="menu">
+          <use-caret variant="select">Acme Co</use-caret>
+        </button>
+        <use-menu id="menu" popover aria-label="Organizations">
+          <button role="menuitem">Acme Co</button>
+        </use-menu>
+      `);
+
+      const trigger = document.querySelector("use-caret") as UseCaret;
+      await trigger.updateComplete;
+
+      const icon = trigger.shadowRoot!.querySelector('[part="icon-default"]') as HTMLElement;
+      expect(icon.textContent).toBe("▲▼");
+    });
+
+    it("masks the icon with the select caret token", async () => {
+      render(html`
+        <button popovertarget="menu">
+          <use-caret variant="select">Acme Co</use-caret>
+          <use-caret>Menu</use-caret>
+        </button>
+        <use-menu id="menu" popover aria-label="Organizations">
+          <button role="menuitem">Acme Co</button>
+        </use-menu>
+      `);
+
+      const [selectTrigger, defaultTrigger] = document.querySelectorAll("use-caret");
+      await (selectTrigger as UseCaret).updateComplete;
+      await (defaultTrigger as UseCaret).updateComplete;
+
+      const selectIcon = selectTrigger.shadowRoot!.querySelector(
+        '[part="icon-default"]',
+      ) as HTMLElement;
+      const defaultIcon = defaultTrigger.shadowRoot!.querySelector(
+        '[part="icon-default"]',
+      ) as HTMLElement;
+      const selectMask = getComputedStyle(selectIcon).maskImage;
+
+      expect(selectMask).toContain("svg");
+      expect(selectMask).not.toBe(getComputedStyle(defaultIcon).maskImage);
+    });
+
+    it("drops the theme mask inside use-theme-escape", async () => {
+      render(html`
+        <use-theme-escape>
+          <button popovertarget="menu">
+            <use-caret variant="select">Acme Co</use-caret>
+          </button>
+          <use-menu id="menu" popover aria-label="Organizations">
+            <button role="menuitem">Acme Co</button>
+          </use-menu>
+        </use-theme-escape>
+      `);
+
+      const trigger = document.querySelector("use-caret") as UseCaret;
+      await trigger.updateComplete;
+
+      const icon = trigger.shadowRoot!.querySelector('[part="icon-default"]') as HTMLElement;
+      expect(getComputedStyle(icon).maskImage).toBe("none");
+    });
+
+    it("keeps the up/down caret when nested inside a use-menu", async () => {
+      render(html`
+        <use-menu aria-label="Menu">
+          <button role="menuitem" popovertarget="submenu">
+            <use-caret variant="select">Organization</use-caret>
+          </button>
+          <use-menu id="submenu" popover aria-label="Organizations">
+            <button role="menuitem">Acme Co</button>
+          </use-menu>
+        </use-menu>
+      `);
+
+      const trigger = document.querySelector("use-caret") as UseCaret;
+      await trigger.updateComplete;
+
+      const icon = trigger.shadowRoot!.querySelector('[part="icon-default"]') as HTMLElement;
+      expect(icon.textContent).toBe("▲▼");
+    });
+
+    it("ignores the icon and nestedIcon hooks", async () => {
+      UseCaret.icon = "top-level";
+      UseCaret.nestedIcon = "nested";
+
+      try {
+        render(html`
+          <button popovertarget="menu">
+            <use-caret variant="select">Acme Co</use-caret>
+          </button>
+          <use-menu id="menu" popover aria-label="Organizations">
+            <button role="menuitem">Acme Co</button>
+          </use-menu>
+        `);
+
+        const trigger = document.querySelector("use-caret") as UseCaret;
+        await trigger.updateComplete;
+
+        const icon = trigger.shadowRoot!.querySelector('[part="icon-default"]') as HTMLElement;
+        expect(icon.textContent).toBe("▲▼");
+        expect(trigger.shadowRoot!.querySelector('[part="icon-custom"]')).toBeNull();
+      } finally {
+        UseCaret.icon = undefined;
+        UseCaret.nestedIcon = undefined;
+      }
+    });
+
+    it("renders selectIcon on top-level and nested select triggers", async () => {
+      UseCaret.selectIcon = "select";
+
+      try {
+        render(html`
+          <button popovertarget="outer-menu">
+            <use-caret variant="select">Acme Co</use-caret>
+          </button>
+          <use-menu id="outer-menu" popover aria-label="Menu">
+            <button role="menuitem" popovertarget="inner-menu">
+              <use-caret variant="select">Organization</use-caret>
+            </button>
+            <use-menu id="inner-menu" popover aria-label="Organizations">
+              <button role="menuitem">Acme Co</button>
+            </use-menu>
+          </use-menu>
+        `);
+
+        const [topLevelTrigger, nestedTrigger] = document.querySelectorAll("use-caret");
+        await (topLevelTrigger as UseCaret).updateComplete;
+        await (nestedTrigger as UseCaret).updateComplete;
+
+        const topLevelIcon = topLevelTrigger.shadowRoot!.querySelector(
+          '[part="icon-custom"]',
+        ) as HTMLElement;
+        const nestedIcon = nestedTrigger.shadowRoot!.querySelector(
+          '[part="icon-custom"]',
+        ) as HTMLElement;
+
+        expect(topLevelIcon.textContent).toBe("select");
+        expect(nestedIcon.textContent).toBe("select");
+      } finally {
+        UseCaret.selectIcon = undefined;
+      }
+    });
+
+    it("leaves variant-less triggers alone when selectIcon is set", async () => {
+      UseCaret.selectIcon = "select";
+
+      try {
+        render(html`
+          <button popovertarget="menu">
+            <use-caret>Menu</use-caret>
+          </button>
+          <use-menu id="menu" popover aria-label="Menu">
+            <button role="menuitem">menu item 1</button>
+          </use-menu>
+        `);
+
+        const trigger = document.querySelector("use-caret") as UseCaret;
+        await trigger.updateComplete;
+
+        const icon = trigger.shadowRoot!.querySelector('[part="icon-default"]') as HTMLElement;
+        expect(icon.textContent).toBe("▼");
+      } finally {
+        UseCaret.selectIcon = undefined;
+      }
+    });
+
+    it("is replaced by a filled icon slot even when selectIcon is set", async () => {
+      UseCaret.selectIcon = "select";
+
+      try {
+        render(html`
+          <button popovertarget="menu">
+            <use-caret variant="select">
+              Acme Co
+              <span slot="icon" id="custom-icon">+</span>
+            </use-caret>
+          </button>
+          <use-menu id="menu" popover aria-label="Organizations">
+            <button role="menuitem">Acme Co</button>
+          </use-menu>
+        `);
+
+        const trigger = document.querySelector("use-caret") as UseCaret;
+        await trigger.updateComplete;
+
+        const iconSlot = trigger.shadowRoot!.querySelector('slot[name="icon"]') as HTMLSlotElement;
+        const assigned = iconSlot.assignedElements();
+
+        expect(assigned).toHaveLength(1);
+        expect(assigned[0].id).toBe("custom-icon");
+      } finally {
+        UseCaret.selectIcon = undefined;
+      }
+    });
+
+    it("is replaced by a filled icon slot", async () => {
+      render(html`
+        <button popovertarget="menu">
+          <use-caret variant="select">
+            Acme Co
+            <span slot="icon" id="custom-icon">+</span>
+          </use-caret>
+        </button>
+        <use-menu id="menu" popover aria-label="Organizations">
+          <button role="menuitem">Acme Co</button>
+        </use-menu>
+      `);
+
+      const trigger = document.querySelector("use-caret") as UseCaret;
+      await trigger.updateComplete;
+
+      const iconSlot = trigger.shadowRoot!.querySelector('slot[name="icon"]') as HTMLSlotElement;
+      const assigned = iconSlot.assignedElements();
+
+      expect(assigned).toHaveLength(1);
+      expect(assigned[0].id).toBe("custom-icon");
+    });
+  });
+
   describe("themed button", () => {
     it("reduces inline-end padding relative to inline-start when a caret is present", async () => {
       render(html`

@@ -23,6 +23,15 @@
     mask-image: var(--usewc-effect-dropdown-trigger-icon-nested-mask-image, none);
   }
 
+  use-caret[variant="select"]::part(icon-default),
+  use-menu use-caret[variant="select"]::part(icon-default) {
+    mask-image: var(--usewc-effect-dropdown-trigger-icon-select-mask-image, none);
+  }
+
+  use-theme-escape use-caret[variant="select"]::part(icon-default) {
+    all: revert-layer;
+  }
+
   use-caret::part(icon) {
     margin-inline-start: auto;
   }
