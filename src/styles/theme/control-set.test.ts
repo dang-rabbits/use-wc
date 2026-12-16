@@ -101,6 +101,61 @@ describe("control set", () => {
     expect(focusedLayer).toBeGreaterThan(hoveredLayer);
   });
 
+  it("leaves its children unthemed inside use-theme-escape, hovered or not", async () => {
+    render(html`
+      <use-theme-escape>
+        <use-control-set style="--usewc-effect-control-set-border-radius-sequential: 7px">
+          <button id="first">1</button>
+          <button id="middle">2</button>
+          <button id="last">3</button>
+        </use-control-set>
+        <button id="native">4</button>
+      </use-theme-escape>
+    `);
+
+    const nativeStyle = getComputedStyle(element("native"));
+    const look = (id: string) => {
+      const style = getComputedStyle(element(id));
+      return {
+        marginInlineStart: style.marginInlineStart,
+        borderTopLeftRadius: style.borderTopLeftRadius,
+        borderTopRightRadius: style.borderTopRightRadius,
+        zIndex: style.zIndex,
+      };
+    };
+    const nativeLook = {
+      marginInlineStart: nativeStyle.marginInlineStart,
+      borderTopLeftRadius: nativeStyle.borderTopLeftRadius,
+      borderTopRightRadius: nativeStyle.borderTopRightRadius,
+      zIndex: nativeStyle.zIndex,
+    };
+
+    expect(look("first")).toEqual(nativeLook);
+    expect(look("middle")).toEqual(nativeLook);
+    expect(look("last")).toEqual(nativeLook);
+
+    await userEvent.hover(element("middle"));
+
+    expect(element("middle").matches(":hover")).toBe(true);
+    expect(look("middle")).toEqual(nativeLook);
+  });
+
+  it("leaves an icon-only segment unsized inside use-theme-escape", async () => {
+    render(html`
+      <use-theme-escape>
+        <use-control-set class="segmented small">
+          <button id="icon" aria-label="Close"><svg width="10" height="10"></svg></button>
+        </use-control-set>
+        <button id="native" aria-label="Close"><svg width="10" height="10"></svg></button>
+      </use-theme-escape>
+    `);
+
+    expect(getComputedStyle(element("icon")).inlineSize).toBe(
+      getComputedStyle(element("native")).inlineSize,
+    );
+    expect(getComputedStyle(element("icon").parentElement!).borderTopLeftRadius).toBe("0px");
+  });
+
   it("renders a plain span as a bordered cell matching its neighbors' height", async () => {
     render(html`
       <use-control-set>

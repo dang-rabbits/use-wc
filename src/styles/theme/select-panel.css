@@ -1,0 +1,176 @@
+/* Select panel — use-select-panel.ts renders its trigger, panel and search box in shadow DOM, out of
+   reach of the input, popover and icon families' element selectors. This layer gives each part the
+   same tokens those families read: the trigger and the search box look like an input, the panel
+   like a `use-menu` popover, and the caret like a `select` trigger's.
+
+   `::part()` can't sit inside the `:is()` that a nested `use-theme-escape &` produces, so each
+   part rule has its own standalone `use-theme-escape` twin that reverts it. A twin repeats its
+   rule's selector exactly, behind `use-theme-escape`, so it always out-ranks that rule: a twin with
+   a lower specificity would lose to the rule it reverts, and a state twin such as `:hover` would
+   then revert a trigger that its base twin had left themed. */
+@layer use-theme.select-panel {
+  use-select-panel:not(.appearance-native)::part(trigger),
+  use-select-panel:not(.appearance-native)::part(search) {
+    --usewc-color-input-border: var(--usewc-color-input-border-static);
+    --usewc-effect-outline-width: 0;
+
+    border: var(--usewc-layout-input-border) var(--usewc-effect-input-border-style) var(--usewc-color-input-border);
+    line-height: var(--usewc-layout-input-line-height);
+    padding-block: var(--usewc-layout-input-padding-block);
+    padding-inline: var(--usewc-layout-input-padding-inline);
+    background: var(--usewc-color-input-background-static);
+    font-family: var(--usewc-font-input-family);
+    font-size: var(--usewc-font-input-size);
+    font-weight: var(--usewc-font-weight-normal);
+    color: var(--usewc-color-input-text-static);
+    border-radius: var(--usewc-effect-input-border-radius);
+    outline: var(--usewc-effect-outline-width) var(--usewc-effect-outline-style) var(--usewc-color-outline);
+    outline-offset: var(--usewc-effect-outline-offset-flush);
+    transition: var(--usewc-effect-outline-transition);
+  }
+
+  use-theme-escape use-select-panel:not(.appearance-native)::part(trigger),
+  use-theme-escape use-select-panel:not(.appearance-native)::part(search) {
+    all: revert-layer;
+  }
+
+  use-select-panel:not(.appearance-native)::part(trigger) {
+    gap: var(--usewc-layout-input-gap-inline);
+    cursor: default;
+  }
+
+  use-theme-escape use-select-panel:not(.appearance-native)::part(trigger) {
+    all: revert-layer;
+  }
+
+  use-select-panel:not(.appearance-native)::part(trigger):hover {
+    --usewc-color-input-border: var(--usewc-color-input-border-hover);
+  }
+
+  use-theme-escape use-select-panel:not(.appearance-native)::part(trigger):hover {
+    all: revert-layer;
+  }
+
+  use-select-panel:not(.appearance-native)::part(trigger):focus-visible,
+  use-select-panel:not(.appearance-native)::part(search):focus {
+    --usewc-color-input-border: var(--usewc-color-input-border-focus);
+    --usewc-effect-outline-width: var(--usewc-effect-outline-size);
+  }
+
+  use-theme-escape use-select-panel:not(.appearance-native)::part(trigger):focus-visible,
+  use-theme-escape use-select-panel:not(.appearance-native)::part(search):focus {
+    all: revert-layer;
+  }
+
+  use-select-panel:not(.appearance-native)::part(trigger):disabled {
+    opacity: var(--usewc-effect-form-opacity-disabled);
+    pointer-events: none;
+  }
+
+  use-theme-escape use-select-panel:not(.appearance-native)::part(trigger):disabled {
+    all: revert-layer;
+  }
+
+  use-select-panel:not(.appearance-native):is(:user-invalid, [aria-invalid="true"])::part(trigger) {
+    --usewc-color-input-border: var(--usewc-color-input-border-invalid);
+  }
+
+  use-theme-escape use-select-panel:not(.appearance-native):is(:user-invalid, [aria-invalid="true"])::part(trigger) {
+    all: revert-layer;
+  }
+
+  use-select-panel:not(.appearance-native)::part(search)::placeholder {
+    color: var(--usewc-color-input-text-placeholder);
+  }
+
+  use-theme-escape use-select-panel:not(.appearance-native)::part(search)::placeholder {
+    all: revert-layer;
+  }
+
+  use-select-panel:not(.appearance-native)::part(caret) {
+    display: inline-block;
+    flex: none;
+    margin-inline-start: auto;
+    overflow: hidden;
+    white-space: nowrap;
+    text-indent: 100%;
+    inline-size: var(--usewc-layout-dropdown-trigger-icon-size);
+    block-size: var(--usewc-layout-dropdown-trigger-icon-size);
+    background-color: var(--usewc-effect-dropdown-trigger-icon-background-color, currentColor);
+    mask-image: var(--usewc-effect-dropdown-trigger-icon-select-mask-image, none);
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+  }
+
+  use-theme-escape use-select-panel:not(.appearance-native)::part(caret) {
+    all: revert-layer;
+  }
+
+  use-select-panel:not(.appearance-native)::part(panel) {
+    --max-size: 60vh;
+
+    inline-size: max-content;
+    max-inline-size: min(100vw - 2 * var(--usewc-layout-popover-menu-anchor-offset), 40rem);
+    max-block-size: min(100% - var(--usewc-layout-popover-menu-anchor-offset), var(--max-size));
+    margin-block: var(--usewc-layout-popover-menu-anchor-offset);
+    border: var(--usewc-layout-popover-menu-border) var(--usewc-effect-popover-menu-border-style)
+      var(--usewc-color-popover-menu-border);
+    padding: var(--usewc-layout-popover-menu-padding);
+    gap: var(--usewc-layout-popover-menu-padding);
+    background: var(--usewc-color-popover-menu-background);
+    color: var(--usewc-color-input-text-static);
+    border-radius: var(--usewc-effect-popover-menu-border-radius);
+    box-shadow: var(--usewc-effect-popover-menu-shadow);
+  }
+
+  use-theme-escape use-select-panel:not(.appearance-native)::part(panel) {
+    all: revert-layer;
+  }
+
+  use-select-panel:not(.appearance-native)::part(listbox) {
+    min-block-size: 0;
+  }
+
+  use-theme-escape use-select-panel:not(.appearance-native)::part(listbox) {
+    all: revert-layer;
+  }
+
+  /* An option is highlighted by being the active descendant, whether the pointer or the keyboard
+   put it there, so it takes the same tokens as a hovered menu item, the way `use-datalist`'s do. */
+  use-select-panel use-option:hover:not(:state(active)) {
+    --usewc-color-popover-menu-item-background: var(--usewc-color-popover-menu-item-background-static);
+    --usewc-color-popover-menu-item-text: var(--usewc-color-popover-menu-item-text-static);
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-select-panel use-option:state(active) {
+    --usewc-color-popover-menu-item-background: var(--usewc-color-popover-menu-item-background-hover);
+    --usewc-color-popover-menu-item-text: var(--usewc-color-popover-menu-item-text-hover);
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-select-panel:state(placeholder-shown) :is([slot="selectedcontent"], use-selectedcontent) {
+    color: var(--usewc-color-input-text-placeholder);
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-select-panel[multiple] :is([slot="selectedcontent"], use-selectedcontent) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--usewc-layout-input-gap-inline);
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+}

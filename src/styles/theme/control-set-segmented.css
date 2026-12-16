@@ -62,6 +62,10 @@
       --usewc-local-control-set-segmented-thumb-radius: var(
         --usewc-effect-control-set-segmented-small-thumb-border-radius
       );
+
+      use-theme-escape & {
+        all: revert-layer;
+      }
     }
 
     use-theme-escape & {
@@ -107,6 +111,10 @@
       padding-inline: 0;
       inline-size: var(--usewc-local-control-set-segmented-icon-only-size);
       block-size: var(--usewc-local-control-set-segmented-icon-only-size);
+
+      use-theme-escape & {
+        all: revert-layer;
+      }
     }
 
     &:hover {
