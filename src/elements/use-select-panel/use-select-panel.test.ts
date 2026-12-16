@@ -58,6 +58,12 @@ const fruitOptions = html`
   <use-option value="cherry"><strong>Cherry</strong> <em>red</em></use-option>
 `;
 
+const fruitOptionsWithApple = html`
+  <use-option value="apple" selected>Apple</use-option>
+  <use-option value="banana" disabled>Banana</use-option>
+  <use-option value="cherry"><strong>Cherry</strong> <em>red</em></use-option>
+`;
+
 function defaultSelectPanel(content: TemplateResult) {
   return html`<use-select-panel id="fruit" name="fruit" placeholder="Choose a fruit"
     >${content}</use-select-panel
@@ -84,9 +90,9 @@ describe("use-select-panel", () => {
   describe("form value", () => {
     it("posts its name and value, and a form reset restores them", async () => {
       const { form, selectPanel, options } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit" value="apple" placeholder="Choose a fruit">
+        html`<use-select-panel id="fruit" name="fruit" placeholder="Choose a fruit">
           <use-selectedcontent></use-selectedcontent>
-          ${fruitOptions}
+          ${fruitOptionsWithApple}
         </use-select-panel>`,
       );
       const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
@@ -111,8 +117,9 @@ describe("use-select-panel", () => {
 
     it("keeps selected content rendered with its value, and restores it on reset", async () => {
       const { form, selectPanel } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit" value="kiwi">
+        html`<use-select-panel id="fruit" name="fruit">
           <use-selectedcontent><b>Kiwi</b></use-selectedcontent>
+          <use-option value="kiwi" selected>Kiwi fruit</use-option>
           ${fruitOptions}
         </use-select-panel>`,
       );
@@ -254,12 +261,131 @@ describe("use-select-panel", () => {
     });
   });
 
+  describe("native select behavior", () => {
+    it("starts with the last selected option without multiple", async () => {
+      const { selectPanel, options } = await renderSelectPanel(
+        defaultSelectPanel(html`
+          <use-option value="apple" selected>Apple</use-option>
+          <use-option value="cherry" selected>Cherry</use-option>
+        `),
+      );
+
+      expect(selectPanel.value).toBe("cherry");
+      expect(options[0].selected).toBe(false);
+      expect(options[1].selected).toBe(true);
+    });
+
+    it("keeps only the last picked option in list order when multiple is removed", async () => {
+      const { form, selectPanel } = await renderSelectPanel(
+        html`<use-select-panel id="fruit" name="fruit" multiple>${fruitOptions}</use-select-panel>`,
+      );
+      selectPanel.values = ["cherry", "apple"];
+
+      selectPanel.multiple = false;
+      await selectPanel.updateComplete;
+
+      expect(selectPanel.values).toEqual(["cherry"]);
+      expect(new FormData(form).getAll("fruit")).toEqual(["cherry"]);
+    });
+
+    it("falls back to an option's text with its whitespace collapsed", async () => {
+      const { selectPanel } = await renderSelectPanel(
+        defaultSelectPanel(html`<use-option selected> Kiwi fruit </use-option>`),
+      );
+
+      expect(selectPanel.value).toBe("Kiwi fruit");
+    });
+
+    it("leaves out a value it has no option for, but keeps a picked one whose option is gone", async () => {
+      const { selectPanel, options } = await renderSelectPanel(
+        html`<use-select-panel id="fruit" name="fruit" placeholder="Choose a fruit">
+          ${fruitOptionsWithApple}
+        </use-select-panel>`,
+      );
+      const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
+
+      options[0].remove();
+      await selectPanel.updateComplete;
+      selectPanel.value = "apple";
+
+      expect(selectPanel.value).toBe("apple");
+      expect(selectedContent.textContent).toBe("Apple");
+
+      selectPanel.value = "kiwi";
+
+      expect(selectPanel.value).toBe("");
+      expect(selectedContent.textContent).toBe("Choose a fruit");
+    });
+
+    it("restores its value from saved form state", async () => {
+      const { form, selectPanel } = await renderSelectPanel(defaultSelectPanel(fruitOptions));
+
+      selectPanel.formStateRestoreCallback(JSON.stringify(["cherry"]));
+
+      expect(selectPanel.value).toBe("cherry");
+      expect(new FormData(form).get("fruit")).toBe("cherry");
+
+      selectPanel.formStateRestoreCallback("apple");
+
+      expect(selectPanel.value).toBe("apple");
+    });
+
+    it("disables a custom trigger while disabled, leaving one the page disabled alone", async () => {
+      const { selectPanel } = await renderSelectPanel(
+        defaultSelectPanel(html`
+          <button type="button" id="custom">Add fruit</button>
+          ${fruitOptions}
+        `),
+      );
+      const custom = selectPanel.querySelector("#custom") as HTMLButtonElement;
+
+      selectPanel.disabled = true;
+      await selectPanel.updateComplete;
+
+      expect(custom.disabled).toBe(true);
+
+      selectPanel.disabled = false;
+      await selectPanel.updateComplete;
+
+      expect(custom.disabled).toBe(false);
+
+      custom.disabled = true;
+      selectPanel.disabled = true;
+      await selectPanel.updateComplete;
+      selectPanel.disabled = false;
+      await selectPanel.updateComplete;
+
+      expect(custom.disabled).toBe(true);
+    });
+
+    it("opens with typed text in the search box when typing on the trigger", async () => {
+      const { selectPanel, trigger, search } = await renderSelectPanel(
+        defaultSelectPanel(fruitOptions),
+      );
+      const queries: string[] = [];
+      selectPanel.addEventListener("search", () => queries.push(selectPanel.query));
+
+      trigger.focus();
+      await userEvent.keyboard("c");
+      await waitFor(() => isOpen(selectPanel), "the panel to open");
+      await waitFor(
+        () => selectPanel.shadowRoot?.activeElement === search,
+        "the search box to take focus",
+      );
+      await userEvent.keyboard("h");
+
+      expect(selectPanel.query).toBe("ch");
+      expect(queries).toEqual(["c", "ch"]);
+      expect(search.selectionStart).toBe(2);
+    });
+  });
+
   describe("clearing", () => {
     it("puts the placeholder back and fires input and change", async () => {
       const { form, selectPanel } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit" value="apple" placeholder="Choose a fruit">
+        html`<use-select-panel id="fruit" name="fruit" placeholder="Choose a fruit">
           <use-selectedcontent></use-selectedcontent>
-          ${fruitOptions}
+          ${fruitOptionsWithApple}
         </use-select-panel>`,
       );
       const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
@@ -280,9 +406,9 @@ describe("use-select-panel", () => {
 
     it("clears from a --clear command event", async () => {
       const { selectPanel } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit" value="apple">
+        html`<use-select-panel id="fruit" name="fruit">
           <use-selectedcontent></use-selectedcontent>
-          ${fruitOptions}
+          ${fruitOptionsWithApple}
         </use-select-panel>`,
       );
       const command = new Event("command") as Event & { command: string };
@@ -298,7 +424,7 @@ describe("use-select-panel", () => {
     it("opens the panel and fills a use-selectedcontent inside it", async () => {
       const { selectPanel, options } = await renderSelectPanel(
         defaultSelectPanel(html`
-          <button slot="trigger" type="button" id="custom">
+          <button type="button" id="custom">
             Fruit: <use-selectedcontent></use-selectedcontent>
           </button>
           ${fruitOptions}
@@ -307,7 +433,7 @@ describe("use-select-panel", () => {
       const custom = selectPanel.querySelector("#custom") as HTMLButtonElement;
       const selectedContent = custom.querySelector("use-selectedcontent") as HTMLElement;
 
-      expect(selectedContent.hasAttribute("slot")).toBe(false);
+      expect(selectedContent.assignedSlot).toBeNull();
       expect(selectedContent.textContent).toBe("Choose a fruit");
       expect(custom.getAttribute("aria-haspopup")).toBe("dialog");
       expect(custom.getAttribute("aria-expanded")).toBe("false");
@@ -327,7 +453,7 @@ describe("use-select-panel", () => {
     it("copies nothing without a use-selectedcontent", async () => {
       const { selectPanel, options } = await renderSelectPanel(
         defaultSelectPanel(html`
-          <button slot="trigger" type="button" id="custom">Add fruit</button>
+          <button type="button" id="custom">Add fruit</button>
           ${fruitOptions}
         `),
       );
@@ -340,6 +466,165 @@ describe("use-select-panel", () => {
       expect(custom.textContent).toBe("Add fruit");
       expect(selectPanel.value).toBe("apple");
       expect(selectPanel.querySelector("use-selectedcontent")).toBeNull();
+    });
+  });
+
+  describe("first button", () => {
+    it("takes only the first button directly inside as the trigger", async () => {
+      const { selectPanel, trigger } = await renderSelectPanel(
+        defaultSelectPanel(html`
+          <button type="button" id="custom">Add fruit</button>
+          <button type="button" id="second">Second</button>
+          ${fruitOptions}
+        `),
+      );
+      const custom = selectPanel.querySelector("#custom") as HTMLButtonElement;
+      const second = selectPanel.querySelector("#second") as HTMLButtonElement;
+
+      expect(selectPanel.trigger).toBe(custom);
+      expect(custom.assignedSlot?.name).toBe("trigger");
+      expect(trigger.checkVisibility()).toBe(false);
+      expect(second.hasAttribute("aria-haspopup")).toBe(false);
+    });
+
+    it("passes focus() and a label click on to it", async () => {
+      const { selectPanel } = await renderSelectPanel(
+        defaultSelectPanel(html`
+          <button type="button" id="custom">Add fruit</button>
+          ${fruitOptions}
+        `),
+      );
+      const custom = selectPanel.querySelector("#custom") as HTMLButtonElement;
+
+      selectPanel.focus();
+
+      expect(document.activeElement).toBe(custom);
+
+      custom.blur();
+      (document.querySelector("label") as HTMLLabelElement).click();
+
+      expect(document.activeElement).toBe(custom);
+      expect(isOpen(selectPanel)).toBe(false);
+    });
+
+    it("goes back to the default trigger when the button is removed", async () => {
+      const { selectPanel, trigger } = await renderSelectPanel(
+        defaultSelectPanel(html`
+          <button type="button" id="custom">Add fruit</button>
+          ${fruitOptions}
+        `),
+      );
+
+      selectPanel.querySelector("#custom")?.remove();
+      await waitFor(() => selectPanel.trigger === trigger, "the default trigger to return");
+
+      expect(trigger.checkVisibility()).toBe(true);
+    });
+  });
+
+  describe("linked selected content", () => {
+    it("fills every use-selectedcontent pointing at it, wherever it is", async () => {
+      render(html`
+        <form>
+          <button type="button" id="before">
+            <use-selectedcontent for="fruit"></use-selectedcontent>
+          </button>
+          <use-select-panel id="fruit" name="fruit" placeholder="Choose a fruit">
+            <button type="button" id="caret" aria-label="Choose a fruit">+</button>
+            ${fruitOptionsWithApple}
+          </use-select-panel>
+        </form>
+      `);
+      const form = document.querySelector("form") as HTMLFormElement;
+      const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+      await selectPanel.updateComplete;
+      const before = document.querySelector("#before use-selectedcontent") as HTMLElement;
+
+      expect(before.hasAttribute("slot")).toBe(false);
+      expect(before.textContent).toBe("Apple");
+      expect(selectPanel.querySelector("use-selectedcontent")).toBeNull();
+
+      const after = document.createElement("use-selectedcontent");
+      after.setAttribute("for", "fruit");
+      form.append(after);
+
+      expect(after.textContent).toBe("Apple");
+
+      const options = Array.from(selectPanel.querySelectorAll<UseOption>("use-option"));
+      await openPanel(selectPanel);
+      options[2].click();
+
+      expect(before.textContent).toBe("Cherry red");
+      expect(after.textContent).toBe("Cherry red");
+
+      selectPanel.clear();
+
+      expect(before.textContent).toBe("Choose a fruit");
+
+      form.reset();
+
+      expect(before.textContent).toBe("Apple");
+      expect(after.textContent).toBe("Apple");
+    });
+
+    it("follows a change to for", async () => {
+      render(html`
+        <use-selectedcontent id="display" for="other"></use-selectedcontent>
+        <use-select-panel id="fruit">${fruitOptionsWithApple}</use-select-panel>
+      `);
+      const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+      await selectPanel.updateComplete;
+      const display = document.getElementById("display") as HTMLElement;
+
+      expect(display.textContent).toBe("");
+
+      display.setAttribute("for", "fruit");
+
+      expect(display.textContent).toBe("Apple");
+    });
+  });
+
+  describe("commands", () => {
+    it("closes from a second click on a --toggle button", async () => {
+      render(html`
+        <button type="button" id="toggle" commandfor="fruit" command="--toggle">Toggle</button>
+        <use-select-panel id="fruit" name="fruit">${fruitOptions}</use-select-panel>
+      `);
+      const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+      await selectPanel.updateComplete;
+      const toggle = document.querySelector("#toggle") as HTMLButtonElement;
+
+      await userEvent.click(toggle);
+      await waitFor(() => isOpen(selectPanel), "the panel to open");
+      await userEvent.click(toggle);
+      await waitFor(() => !isOpen(selectPanel), "the panel to close");
+    });
+
+    it("shows below the invoking button, hides, and returns focus to it", async () => {
+      render(html`
+        <button type="button" id="show" commandfor="fruit" command="--show">Show</button>
+        <use-select-panel id="fruit" name="fruit">${fruitOptions}</use-select-panel>
+      `);
+      const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+      await selectPanel.updateComplete;
+      const show = document.querySelector("#show") as HTMLButtonElement;
+      const { panel, search } = parts(selectPanel);
+
+      await userEvent.click(show);
+      await waitFor(() => isOpen(selectPanel), "the panel to open");
+
+      const showBox = show.getBoundingClientRect();
+      const panelBox = panel.getBoundingClientRect();
+      expect(panelBox.top).toBeGreaterThanOrEqual(showBox.bottom - 1);
+      expect(Math.abs(panelBox.left - showBox.left)).toBeLessThan(2);
+
+      search.focus();
+      const hide = new Event("command") as Event & { command: string };
+      hide.command = "--hide";
+      selectPanel.dispatchEvent(hide);
+
+      expect(isOpen(selectPanel)).toBe(false);
+      expect(document.activeElement).toBe(show);
     });
   });
 
@@ -423,6 +708,16 @@ describe("use-select-panel", () => {
       expect(isOpen(selectPanel)).toBe(true);
     });
 
+    it("closes when its trigger is clicked again", async () => {
+      const { selectPanel, trigger } = await renderSelectPanel(defaultSelectPanel(fruitOptions));
+
+      await userEvent.click(trigger);
+      await waitFor(() => isOpen(selectPanel), "the panel to open");
+      await userEvent.click(trigger);
+      await waitFor(() => !isOpen(selectPanel), "the panel to close");
+      expect(document.activeElement).toBe(selectPanel);
+    });
+
     it("closes on a click outside", async () => {
       const { selectPanel } = await renderSelectPanel(defaultSelectPanel(fruitOptions));
 
@@ -448,7 +743,7 @@ describe("use-select-panel", () => {
     it("anchors the panel below a custom trigger", async () => {
       const { selectPanel, panel } = await renderSelectPanel(
         defaultSelectPanel(html`
-          <button slot="trigger" type="button" id="custom">Add fruit</button>
+          <button type="button" id="custom">Add fruit</button>
           ${fruitOptions}
         `),
       );

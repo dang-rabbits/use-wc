@@ -15,10 +15,10 @@ const people = [
   { id: "6", name: "Barbara Liskov", company: "MIT", team: "all" },
 ];
 
-function personOptions() {
+function personOptions(selectedId = "") {
   return people.map(
     (person) => html`
-      <use-option value=${person.id} data-team=${person.team}>
+      <use-option value=${person.id} data-team=${person.team} ?selected=${person.id === selectedId}>
         <span class="person">
           <strong>${person.name}</strong>
           <small>${person.company}</small>
@@ -95,7 +95,6 @@ const meta: Meta<UseSelectPanel> = {
       ?multiple=${args.multiple}
       @search=${filterOptions}
     >
-      <use-selectedcontent></use-selectedcontent>
       ${personOptions()}
     </use-select-panel>
   `,
@@ -105,8 +104,8 @@ export default meta;
 type Story = StoryObj<UseSelectPanel>;
 
 /**
- * The trigger shows the placeholder until a pick puts a copy of the option in its
- * `<use-selectedcontent>`. Typing fires `search`, which this story answers by hiding the options
+ * The trigger shows the placeholder until a pick puts a copy of the option in it. Typing fires
+ * `search`, which this story answers by hiding the options
  * that don't match; a page backed by a server would swap in new options instead.
  */
 export const Default: Story = {};
@@ -117,8 +116,8 @@ export const Theme: Story = {
 };
 
 /**
- * The `value` attribute is the value it starts with. With `use-selectedcontent` left empty, the
- * matching option is copied into it.
+ * Like a `<select>`, it starts with the option marked `selected`, copied into the trigger, and a
+ * form reset goes back to it.
  */
 export const WithValue: Story = {
   render: (args: UseSelectPanel, context) => html`
@@ -127,12 +126,10 @@ export const WithValue: Story = {
     <use-select-panel
       id="${context.id}-person"
       name="person_id"
-      value="2"
       placeholder=${args.placeholder}
       @search=${filterOptions}
     >
-      <use-selectedcontent></use-selectedcontent>
-      ${personOptions()}
+      ${personOptions("2")}
     </use-select-panel>
   `,
 };
@@ -153,7 +150,6 @@ export const Tabs: Story = {
       @search=${filterOptions}
       @change=${filterOnTabChange}
     >
-      <use-selectedcontent></use-selectedcontent>
       <use-control-set slot="tabs" class="segmented small">
         <label class="appearance-button">
           <input type="radio" name="${context.id}-team" value="mine" /> My team
@@ -187,17 +183,53 @@ export const SelectedContentSlot: Story = {
   `,
 };
 
+function viewPerson(event: Event) {
+  const controlSet = (event.currentTarget as HTMLElement).closest("use-control-set");
+  const selectPanel = controlSet?.querySelector("use-select-panel");
+  const output = controlSet?.nextElementSibling;
+  const person = people.find((candidate) => candidate.id === selectPanel?.value);
+
+  if (output instanceof HTMLOutputElement) {
+    output.value = person ? `Viewing ${person.name}` : "";
+  }
+}
+
 /**
- * A `<button slot="trigger">` replaces the default trigger. A `<use-selectedcontent>` inside it
- * shows the value there.
+ * A split button: a page button shows the value through `<use-selectedcontent for>` and runs the
+ * page's own action, here viewing the person, beside a select panel whose trigger is a caret, both
+ * in a `use-control-set`. `anchoralign="end end"` lines the panel up with the caret's end edge.
+ */
+export const SplitButton: Story = {
+  render: (args: UseSelectPanel, context) => html`
+    ${personStyles}
+    <use-control-set>
+      <button type="button" @click=${viewPerson}>
+        <use-selectedcontent for="${context.id}-person"></use-selectedcontent>
+      </button>
+      <use-select-panel
+        id="${context.id}-person"
+        name="person_id"
+        anchoralign="end end"
+        placeholder=${args.placeholder}
+        @search=${filterOptions}
+      >
+        <button type="button" aria-label="Choose a person"><use-caret></use-caret></button>
+        ${personOptions("2")}
+      </use-select-panel>
+    </use-control-set>
+    <output></output>
+  `,
+};
+
+/**
+ * The first `<button>` inside the select panel replaces the default trigger, with no `slot`
+ * needed. A `<use-selectedcontent>` inside it shows the value there.
  */
 export const CustomTrigger: Story = {
   render: (args: UseSelectPanel) => html`
     ${personStyles}
     <use-select-panel name="person_id" placeholder=${args.placeholder} @search=${filterOptions}>
-      <button slot="trigger" type="button">
-        Bill to: <use-selectedcontent></use-selectedcontent>
-      </button>
+      <button type="button">Bill to: <use-selectedcontent></use-selectedcontent></button>
       ${personOptions()}
     </use-select-panel>
   `,
@@ -212,7 +244,7 @@ export const ActionTrigger: Story = {
   render: () => html`
     ${personStyles}
     <use-select-panel multiple @search=${filterOptions}>
-      <button slot="trigger" type="button" class="small auxiliary">Add people</button>
+      <button type="button" class="small auxiliary">Add people</button>
       ${personOptions()}
     </use-select-panel>
   `,
@@ -235,7 +267,6 @@ export const Multiple: Story = {
         @search=${filterOptions}
         @change=${showFormData}
       >
-        <use-selectedcontent></use-selectedcontent>
         ${personOptions()}
       </use-select-panel>
       <p>Form data: <output></output></p>
@@ -256,13 +287,11 @@ export const ClearAndReset: Story = {
       <use-select-panel
         id="${context.id}-person"
         name="person_id"
-        value="1"
         placeholder=${args.placeholder}
         @search=${filterOptions}
         @change=${showFormData}
       >
-        <use-selectedcontent></use-selectedcontent>
-        ${personOptions()}
+        ${personOptions("1")}
       </use-select-panel>
       <button type="button" commandfor="${context.id}-person" command="--clear">Clear</button>
       <button type="reset">Reset</button>

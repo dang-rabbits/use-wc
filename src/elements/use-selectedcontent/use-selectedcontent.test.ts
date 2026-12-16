@@ -32,10 +32,10 @@ describe("use-selectedcontent", () => {
     expect(document.querySelector("use-selectedcontent")?.slot).toBe("other");
   });
 
-  it("stays unslotted inside a custom trigger", async () => {
+  it("shows the value inside a custom trigger", async () => {
     render(html`
       <use-select-panel placeholder="Choose">
-        <button slot="trigger" type="button"><use-selectedcontent></use-selectedcontent></button>
+        <button type="button"><use-selectedcontent></use-selectedcontent></button>
       </use-select-panel>
     `);
     const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
@@ -43,8 +43,18 @@ describe("use-selectedcontent", () => {
 
     const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
 
-    expect(selectedContent.hasAttribute("slot")).toBe(false);
+    expect(selectedContent.assignedSlot).toBeNull();
     expect(selectedContent.textContent).toBe("Choose");
+  });
+
+  it("stays unslotted with for", () => {
+    render(html`
+      <use-select-panel>
+        <use-selectedcontent for="elsewhere"></use-selectedcontent>
+      </use-select-panel>
+    `);
+
+    expect(document.querySelector("use-selectedcontent")?.hasAttribute("slot")).toBe(false);
   });
 
   it("renders no shadow root", () => {
