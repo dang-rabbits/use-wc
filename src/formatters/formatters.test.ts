@@ -5,6 +5,7 @@ import {
   formatDatetime,
   formatDuration,
   formatNumber,
+  formatRelativeTime,
   resolveLocale,
   subscribeToLocaleChanges,
 } from "./formatters";
@@ -26,6 +27,7 @@ describe("use-wc/formatters", () => {
     expect(customElements.get("use-intl-datetime")).toBeUndefined();
     expect(customElements.get("use-intl-number")).toBeUndefined();
     expect(customElements.get("use-intl-duration")).toBeUndefined();
+    expect(customElements.get("use-intl-relative-time")).toBeUndefined();
   });
 
   describe("formatDatetime", () => {
@@ -39,6 +41,22 @@ describe("use-wc/formatters", () => {
     it("returns an empty string without a style or a valid value", () => {
       expect(formatDatetime("2024-01-15", { lang: "en-US" })).toBe("");
       expect(formatDatetime("not a date", { datestyle: "long", lang: "en-US" })).toBe("");
+    });
+  });
+
+  describe("formatRelativeTime", () => {
+    it("formats with the component's attribute names", () => {
+      const now = Date.parse("2026-12-15T12:00:00Z");
+      expect(
+        formatRelativeTime("2026-12-12T12:00:00Z", { relativestyle: "short", lang: "en-US", now }),
+      ).toBe("3 days ago");
+      expect(
+        formatRelativeTime("2026-12-14T12:00:00Z", { numeric: "always", lang: "en-US", now }),
+      ).toBe("1 day ago");
+    });
+
+    it("returns an empty string for an invalid value", () => {
+      expect(formatRelativeTime("not a date", { lang: "en-US" })).toBe("");
     });
   });
 
