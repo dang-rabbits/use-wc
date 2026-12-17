@@ -49,7 +49,7 @@ document.documentElement.lang = "ja";
 
 ## Formatting text outside components
 
-Use components for locale-sensitive text wherever you can: `use-intl-datetime`, `use-intl-number`, and `use-intl-duration` follow the page's locale and update when it changes. Some text can't be an element, such as a `title`, an `aria-label`, an `<option>`, or a message for a screen reader. For those, import the matching functions from `use-wc/formatters`:
+Use components for locale-sensitive text wherever you can: `use-intl-datetime`, `use-intl-number`, `use-intl-duration`, and `use-intl-relative-time` follow the page's locale and update when it changes. Some text can't be an element, such as a `title`, an `aria-label`, an `<option>`, or a message for a screen reader. For those, import the matching functions from `use-wc/formatters`:
 
 ```js
 import { formatDuration, subscribeToLocaleChanges } from "use-wc/formatters";
@@ -64,13 +64,14 @@ const stopListening = subscribeToLocaleChanges(updateTitle);
 
 Each function takes the same string `value` as its component, and options named after the component's attributes:
 
-| Function         | Component           | Options                                                                                                    |
-| ---------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `formatDatetime` | `use-intl-datetime` | `datestyle`, `timestyle`, `lang`                                                                           |
-| `formatNumber`   | `use-intl-number`   | `numberstyle`, `currency`, `currencydisplay`, `currencysign`, `unit`, `unitdisplay`, `signdisplay`, `lang` |
-| `formatDuration` | `use-intl-duration` | `durationstyle`, `secondsdisplay`, `lang`                                                                  |
+| Function             | Component                | Options                                                                                                    |
+| -------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `formatDatetime`     | `use-intl-datetime`      | `datestyle`, `timestyle`, `lang`                                                                           |
+| `formatNumber`       | `use-intl-number`        | `numberstyle`, `currency`, `currencydisplay`, `currencysign`, `unit`, `unitdisplay`, `signdisplay`, `lang` |
+| `formatDuration`     | `use-intl-duration`      | `durationstyle`, `secondsdisplay`, `lang`                                                                  |
+| `formatRelativeTime` | `use-intl-relative-time` | `relativestyle`, `numeric`, `lang`, `now`                                                                  |
 
-They return what the component would show, as a string, and an empty string when the component would show nothing. Like a component, `lang` is optional: without it they use `<html lang>`, then the browser's language. `resolveLocale()` returns that locale, and `subscribeToLocaleChanges(callback)` runs `callback` when `<html lang>` changes and returns a function that stops it.
+They return what the component would show, as a string, and an empty string when the component would show nothing. `formatRelativeTime` measures from the current time unless you pass `now` in milliseconds. Like a component, `lang` is optional: without it they use `<html lang>`, then the browser's language. `resolveLocale()` returns that locale, and `subscribeToLocaleChanges(callback)` runs `callback` when `<html lang>` changes and returns a function that stops it.
 
 The functions share the components' `Intl` formatters, which are slow to create, so each locale and set of options is created once. Importing `use-wc/formatters` doesn't define any components.
 

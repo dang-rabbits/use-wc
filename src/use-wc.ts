@@ -22,6 +22,7 @@ export * from "./elements/use-scrollarea/use-scrollarea";
 export * from "./elements/use-intl-datetime/use-intl-datetime";
 export * from "./elements/use-intl-number/use-intl-number";
 export * from "./elements/use-intl-duration/use-intl-duration";
+export * from "./elements/use-intl-relative-time/use-intl-relative-time";
 export * from "./elements/use-badge/use-badge";
 export * from "./elements/use-avatar/use-avatar";
 export * from "./elements/use-grid";

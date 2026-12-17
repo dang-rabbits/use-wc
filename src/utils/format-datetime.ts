@@ -21,7 +21,7 @@ export interface FormattedDatetime {
   text: string;
 }
 
-function parseDate(value: string): Date | null {
+export function parseDate(value: string): Date | null {
   if (!value) return null;
   const asNumber = Number(value);
   if (!isNaN(asNumber) && value.trim() !== "") return new Date(asNumber);
