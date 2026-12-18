@@ -25,6 +25,9 @@ const SELECTION_INPUT_ATTRIBUTE = "data-usewc-selection-input";
  * only the indicator: they're `inert`, so clicks land on the option and focus stays on the
  * listbox, and the option's own `aria-selected` is what assistive technology reads.
  *
+ * Name it with a `<label for>` pointing at its `id`, with `aria-labelledby`, or with `aria-label`;
+ * each names the listbox inside it, and `multiple` sets that listbox's `aria-multiselectable`.
+ *
  * @slot default NodeList of `use-option` elements
  * @attr selectwith `"indicator" | "control"`: How each option shows it's selected. `indicator`,
  * the default, shows the option's checkmark; `control` shows a native checkbox or radio.
@@ -39,6 +42,10 @@ export class UseListboxInput extends LitElement {
     ...LitElement.shadowRootOptions,
     delegatesFocus: true,
   };
+
+  static override get observedAttributes() {
+    return [...super.observedAttributes, "aria-label", "aria-labelledby"];
+  }
 
   #id: string;
   #internals: ElementInternals;
@@ -209,10 +216,29 @@ export class UseListboxInput extends LitElement {
     return this.#value;
   }
 
+  attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
+    super.attributeChangedCallback(name, oldValue, newValue);
+
+    if (name === "aria-label" || name === "aria-labelledby") {
+      this.requestUpdate();
+    }
+  }
+
   updated(changed: PropertyValues<this>) {
     if (changed.has("selectwith") || changed.has("multiple")) {
       this.#syncSelectionControls();
     }
+
+    this.#syncName();
+  }
+
+  #syncName() {
+    const labelledBy = [
+      ...(this.ariaLabelledByElements ?? []),
+      ...Array.from(this.#internals.labels ?? []),
+    ] as Element[];
+    this.listbox.ariaLabelledByElements = labelledBy.length > 0 ? labelledBy : null;
+    this.listbox.ariaLabel = this.getAttribute("aria-label");
   }
 
   #syncSelectionControls() {
@@ -277,6 +303,7 @@ export class UseListboxInput extends LitElement {
         role="listbox"
         part="listbox"
         tabindex=${0}
+        aria-multiselectable=${String(this.multiple)}
         @click=${this.#handleClick}
         @keydown=${this.#handleKeyDown}
         @focus=${this.#handleFocus}
@@ -304,10 +331,6 @@ export class UseListboxInput extends LitElement {
     :host(:state(disabled)) {
       pointer-events: none;
       opacity: 0.5;
-    }
-
-    ::slotted(use-option:state(active)) {
-      background-color: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
     }
   `;
 }

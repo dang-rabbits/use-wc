@@ -24,6 +24,54 @@ async function renderListbox() {
 }
 
 describe("use-listbox-input", () => {
+  describe("accessible name", () => {
+    it("names the shadow listbox with a label pointing at the element", async () => {
+      render(html`
+        <label for="fruits">Fruits</label>
+        <use-listbox-input id="fruits"><use-option value="1">One</use-option></use-listbox-input>
+      `);
+      const listboxInput = document.querySelector("use-listbox-input") as UseListboxInput;
+      await listboxInput.updateComplete;
+
+      expect(listboxInput.listbox.ariaLabelledByElements).toEqual([
+        document.querySelector("label"),
+      ]);
+    });
+
+    it("forwards aria-label and aria-labelledby to the shadow listbox", async () => {
+      render(html`
+        <span id="heading">Toppings</span>
+        <use-listbox-input aria-label="Fruits"
+          ><use-option value="1">One</use-option></use-listbox-input
+        >
+      `);
+      const listboxInput = document.querySelector("use-listbox-input") as UseListboxInput;
+      await listboxInput.updateComplete;
+
+      expect(listboxInput.listbox.ariaLabel).toBe("Fruits");
+
+      listboxInput.setAttribute("aria-label", "Berries");
+      listboxInput.setAttribute("aria-labelledby", "heading");
+      await listboxInput.updateComplete;
+
+      expect(listboxInput.listbox.ariaLabel).toBe("Berries");
+      expect(listboxInput.listbox.ariaLabelledByElements).toEqual([
+        document.getElementById("heading"),
+      ]);
+    });
+
+    it("sets aria-multiselectable from multiple", async () => {
+      const { listboxInput } = await renderListbox();
+
+      expect(listboxInput.listbox.getAttribute("aria-multiselectable")).toBe("false");
+
+      listboxInput.multiple = true;
+      await listboxInput.updateComplete;
+
+      expect(listboxInput.listbox.getAttribute("aria-multiselectable")).toBe("true");
+    });
+  });
+
   it("points the shadow listbox at the active light-DOM option", async () => {
     const { listboxInput, options } = await renderListbox();
 

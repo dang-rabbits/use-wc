@@ -1,15 +1,15 @@
 import { css, html } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { tabbable } from "tabbable";
 import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
-import { ActiveDescendantController } from "../../utils/active-descendant-controller";
-import { AnchorController } from "../../utils/anchor-controller";
+import { ListboxController } from "../../utils/listbox-controller";
+import { PanelController } from "../../utils/panel-controller";
+import { UsePickEvent, followOptionLink } from "../../utils/use-pick-event";
 import { anchorPositioningStyles } from "../../utils/anchor-positioning-styles";
 import type { UseOption } from "../use-option/use-option";
 import "../use-caret/use-caret";
 import "../use-selectedcontent/use-selectedcontent";
-import strings from "./use-select-panel.strings.json";
+import strings from "./use-select-panel-input.strings.json";
 
 const OWN_SLOTS = new Set(["trigger", "selectedcontent", "tabs"]);
 
@@ -44,10 +44,10 @@ function cloneNodes(nodes: Node[]) {
  *
  * ```html
  * <label for="person">Bill to</label>
- * <use-select-panel id="person" name="person_id" placeholder="Choose a person">
+ * <use-select-panel-input id="person" name="person_id" placeholder="Choose a person">
  *   <use-option value="1">Ada Lovelace</use-option>
  *   <use-option value="2" selected>Grace Hopper</use-option>
- * </use-select-panel>
+ * </use-select-panel-input>
  * ```
  *
  * It's form-associated: it posts its value as `name` itself, with no hidden input, and a form
@@ -81,17 +81,17 @@ function cloneNodes(nodes: Node[]) {
  *   <button type="button" class="view-person">
  *     <use-selectedcontent for="person"></use-selectedcontent>
  *   </button>
- *   <use-select-panel id="person" name="person_id" placeholder="Choose a person" anchoralign="end end">
+ *   <use-select-panel-input id="person" name="person_id" placeholder="Choose a person" anchoralign="end end">
  *     <button type="button" aria-label="Choose a person"><use-caret></use-caret></button>
  *     <use-option value="1">Ada Lovelace</use-option>
- *   </use-select-panel>
+ *   </use-select-panel-input>
  * </use-control-set>
  * ```
  *
  * **Panel.** A popover anchored below the button that opened it. A click outside or Escape closes
- * it, and focus returns to that button. While it's open, Tab goes round the search box and
- * anything tabbable in the `tabs` slot, such as a segmented control that filters the options.
- * Changing a tab leaves focus where it is.
+ * it, and focus returns to that button. While it's open, focus is trapped in it, and Tab goes
+ * round the search box and anything tabbable in the `tabs` slot, such as a segmented control that
+ * filters the options. Changing a tab leaves focus where it is.
  *
  * **Search and options.** Focus stays in the search box while `aria-activedescendant` names the
  * option the user is on. ArrowDown and ArrowUp move through the options, wrapping at the ends, and
@@ -137,16 +137,18 @@ function cloneNodes(nodes: Node[]) {
  * @cssstate open - The panel is showing.
  * @cssstate placeholder-shown - Nothing is picked, so the selected content holds the placeholder.
  * @cssstate disabled - The select panel is disabled, directly or by a disabled `fieldset`.
- * @fires use-pick - Fired on the picked `use-option` and bubbles. Cancel it to leave the value
- * unchanged and the panel open.
+ * @fires use-pick - A `UsePickEvent` fired on the picked `use-option`, bubbling, with the modifier
+ * keys held on the Enter key press or click that picked it. Cancel it to leave the value unchanged,
+ * the panel open, and a link in the option unfollowed; uncanceled, a link in the option is followed
+ * as in `use-search-panel`.
  * @fires input - Fired when a pick or `clear()` changes the value.
  * @fires change - Fired after `input` when a pick or `clear()` changes the value.
  * @fires search - Fired on every change to the search text; read it from `query`.
  * @attr anchoralign `"<block> <inline>"`, each `"start" | "end"`: Aligns the panel relative to the
  * trigger. Defaults to `"end start"`, below the trigger with inline-start edges aligned.
  */
-@customElement("use-select-panel")
-export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) {
+@customElement("use-select-panel-input")
+export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, strings) {
   static formAssociated = true;
 
   static shadowRootOptions = {
@@ -194,14 +196,9 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
   #defaultCopies = new Map<string, Node[]>();
   #initialized = false;
   #disabledByForm = false;
-  #customTrigger: HTMLElement | null = null;
-  #source: HTMLElement | null = null;
-  #pressedWhileOpen: EventTarget[] = [];
   #restoredValues: string[] | null = null;
-  #disabledCustomTrigger = false;
-  #typedWhileClosed = false;
-  #navigation: ActiveDescendantController | null = null;
-  #anchor: AnchorController | null = null;
+  #panelController: PanelController | null = null;
+  #listboxController: ListboxController | null = null;
   #mutationObserver: MutationObserver;
 
   constructor() {
@@ -256,18 +253,18 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
 
   /** The option the user is on, or `null`. */
   get activeOption(): UseOption | null {
-    return (this.#navigation?.activeOption as UseOption | null | undefined) ?? null;
+    return (this.#listboxController?.activeOption as UseOption | null | undefined) ?? null;
   }
 
   set activeOption(option: UseOption | null) {
-    if (this.#navigation) {
-      this.#navigation.activeOption = option;
+    if (this.#listboxController) {
+      this.#listboxController.activeOption = option;
     }
   }
 
   /** The button that opens the panel: the first `<button>` inside it, or the default trigger. */
   get trigger(): HTMLElement | null {
-    return this.#customTrigger ?? this.defaultTrigger ?? null;
+    return this.#panelController?.trigger ?? this.defaultTrigger ?? null;
   }
 
   get form() {
@@ -300,8 +297,10 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
 
   /** Focuses the trigger, including a `<button>` that replaced the default one. */
   focus(options?: FocusOptions) {
-    if (this.#customTrigger) {
-      this.#customTrigger.focus(options);
+    const customTrigger = this.#panelController?.customTrigger;
+
+    if (customTrigger) {
+      customTrigger.focus(options);
       return;
     }
 
@@ -310,21 +309,12 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
 
   /** Opens the panel. */
   show() {
-    this.#show(this.trigger);
+    this.#panelController?.show();
   }
 
   /** Closes the panel. */
   hide() {
-    if (!this.panel?.matches(":popover-open")) {
-      return;
-    }
-
-    const focusInPanel = this.#focusInPanel();
-    this.panel.hidePopover();
-
-    if (focusInPanel) {
-      this.#returnFocus();
-    }
+    this.#panelController?.hide();
   }
 
   /** Empties the value and puts the placeholder back, firing `input` and `change` if it changed. */
@@ -337,42 +327,15 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
     this.#dispatchValueEvents();
   }
 
-  #show(source: HTMLElement | null) {
-    if (this.#isDisabled || !this.panel || this.panel.matches(":popover-open")) {
-      return;
-    }
-
-    this.#source = source;
-
-    if (this.#anchor) {
-      this.#anchor.anchorElement = source === this.defaultTrigger ? this.defaultTrigger : null;
-    }
-
-    this.panel.showPopover({ source: source ?? undefined });
-  }
-
-  #toggleFrom(source: HTMLElement | null) {
-    const pressedWhileOpen = this.#pressedWhileOpen;
-    this.#pressedWhileOpen = [];
-
-    if (this.panel.matches(":popover-open")) {
-      this.hide();
-    } else if (!source || !pressedWhileOpen.includes(source)) {
-      this.#show(source);
-    }
-  }
-
-  #returnFocus() {
-    (this.#source ?? this.trigger)?.focus();
-  }
-
   get #isDisabled() {
     return this.disabled || this.#disabledByForm;
   }
 
   get #selectedContent(): HTMLElement | null {
-    if (this.#customTrigger) {
-      return this.#customTrigger.querySelector<HTMLElement>("use-selectedcontent:not([for])");
+    const customTrigger = this.#panelController?.customTrigger;
+
+    if (customTrigger) {
+      return customTrigger.querySelector<HTMLElement>("use-selectedcontent:not([for])");
     }
 
     return this.querySelector<HTMLElement>(':scope > [slot="selectedcontent"]');
@@ -398,10 +361,7 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener("command", this.#handleCommand as EventListener);
-    this.addEventListener("click", this.#handleHostClick);
     this.addEventListener("use-selectedcontent-connect", this.#handleSelectedContentConnect);
-    this.#attachCustomTrigger();
-    document.addEventListener("pointerdown", this.#handleDocumentPointerDown, true);
     this.#mutationObserver.observe(this, {
       childList: true,
       subtree: true,
@@ -412,25 +372,33 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
 
   disconnectedCallback() {
     this.removeEventListener("command", this.#handleCommand as EventListener);
-    this.removeEventListener("click", this.#handleHostClick);
     this.removeEventListener("use-selectedcontent-connect", this.#handleSelectedContentConnect);
-    document.removeEventListener("pointerdown", this.#handleDocumentPointerDown, true);
     this.#mutationObserver.disconnect();
-    this.#detachCustomTrigger();
     super.disconnectedCallback();
   }
 
   firstUpdated() {
-    this.#navigation = new ActiveDescendantController(this, {
+    this.#listboxController = new ListboxController(this, {
+      listbox: this.listbox,
       focusOwner: this.search,
-      container: this.listbox,
       getOptions: () => this.options,
-      homeAndEnd: false,
+      onPick: (option, click) => this.#pick(option as UseOption, click),
     });
-    this.#navigation.connect();
-    this.#anchor = new AnchorController(this, this.#internals, "--usewc-select-panel", this.panel);
-    this.#attachCustomTrigger();
+    this.#panelController = new PanelController(this, {
+      internals: this.#internals,
+      anchorPrefix: "--usewc-select-panel-input",
+      panel: this.panel,
+      search: this.search,
+      listbox: this.listbox,
+      defaultTrigger: this.defaultTrigger,
+      isDisabled: () => this.#isDisabled,
+      onSearch: () => this.#dispatchSearch(),
+      onSearchEnter: (event) => this.#pickActiveOption(event),
+      onBeforeOpen: () => this.#listboxController?.optionsChanged(),
+      onOpenChange: (open) => this.#handleOpenChange(open),
+    });
     this.#initialize();
+    this.#syncValidity();
   }
 
   updated(changed: PropertyValues<this>) {
@@ -463,7 +431,7 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
   }
 
   #initialize() {
-    if (!this.#customTrigger && !this.#selectedContent) {
+    if (!this.#panelController?.customTrigger && !this.#selectedContent) {
       this.append(document.createElement("use-selectedcontent"));
     }
 
@@ -612,28 +580,7 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
     const disabled = this.#isDisabled;
     this.#internals.ariaDisabled = String(disabled);
     this.#setState("disabled", disabled);
-
-    this.#syncCustomTriggerDisabled();
-
-    if (disabled) {
-      this.hide();
-    }
-  }
-
-  #syncCustomTriggerDisabled() {
-    const trigger = this.#customTrigger;
-
-    if (!trigger) {
-      return;
-    }
-
-    if (this.#isDisabled && !trigger.hasAttribute("disabled")) {
-      trigger.setAttribute("disabled", "");
-      this.#disabledCustomTrigger = true;
-    } else if (!this.#isDisabled && this.#disabledCustomTrigger) {
-      trigger.removeAttribute("disabled");
-      this.#disabledCustomTrigger = false;
-    }
+    this.#panelController?.syncDisabled();
   }
 
   #syncLabels() {
@@ -667,12 +614,21 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
     this.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
-  #pick(option: UseOption) {
-    const proceed = option.dispatchEvent(
-      new Event("use-pick", { bubbles: true, composed: true, cancelable: true }),
-    );
+  #dispatchSearch() {
+    this.dispatchEvent(new Event("search", { bubbles: true, composed: true }));
+  }
 
-    if (!proceed) {
+  #pickActiveOption(event: KeyboardEvent) {
+    if (this.activeOption) {
+      this.#pick(this.activeOption, event);
+    }
+  }
+
+  #pick(option: UseOption, trigger: KeyboardEvent | MouseEvent) {
+    const pick = new UsePickEvent(trigger);
+
+    if (!option.dispatchEvent(pick)) {
+      trigger.preventDefault();
       return;
     }
 
@@ -685,7 +641,12 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
       this.#setValues(nextValues);
       this.#dispatchValueEvents();
       this.activeOption = option;
-      this.search.select();
+
+      if (this.shadowRoot?.activeElement === this.search) {
+        this.search.select();
+      }
+
+      followOptionLink(option, pick, trigger);
       return;
     }
 
@@ -695,52 +656,15 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
     }
 
     this.hide();
+    followOptionLink(option, pick, trigger);
   }
 
-  #activateFirstOption() {
-    this.activeOption = (this.#navigation?.availableOptions.at(0) as UseOption | undefined) ?? null;
-  }
+  #handleOpenChange(open: boolean) {
+    this.open = open;
 
-  #attachCustomTrigger() {
-    const trigger = this.querySelector<HTMLElement>(
-      ':scope > :is(button:not([slot]), button[slot="trigger"])',
-    );
-
-    if (trigger === this.#customTrigger) {
-      return;
+    if (!open) {
+      this.activeOption = null;
     }
-
-    this.#detachCustomTrigger();
-    this.#customTrigger = trigger;
-
-    if (trigger) {
-      trigger.slot = "trigger";
-      trigger.setAttribute("aria-haspopup", "dialog");
-      trigger.setAttribute("aria-expanded", String(this.open));
-      trigger.addEventListener("click", this.#handleTriggerClick);
-      trigger.addEventListener("keydown", this.#handleTriggerKeyDown);
-      this.#syncCustomTriggerDisabled();
-    }
-
-    this.#syncValidity();
-  }
-
-  #detachCustomTrigger() {
-    if (!this.#customTrigger) {
-      return;
-    }
-
-    this.#customTrigger.removeEventListener("click", this.#handleTriggerClick);
-    this.#customTrigger.removeEventListener("keydown", this.#handleTriggerKeyDown);
-    this.#customTrigger.removeAttribute("aria-expanded");
-    this.#customTrigger.removeAttribute("slot");
-
-    if (this.#disabledCustomTrigger) {
-      this.#customTrigger.removeAttribute("disabled");
-      this.#disabledCustomTrigger = false;
-    }
-
-    this.#customTrigger = null;
   }
 
   #isOptionMutation(record: MutationRecord) {
@@ -765,7 +689,7 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
     }
 
     if (records.some((record) => record.target === this && record.type === "childList")) {
-      this.#attachCustomTrigger();
+      this.#triggersChanged();
     }
 
     if (!records.some((record) => this.#isOptionMutation(record))) {
@@ -773,25 +697,17 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
     }
 
     this.#syncOptionSelection();
-    this.#activateFirstOption();
+    this.#listboxController?.optionsChanged();
   }
 
-  #handleCommand = (event: Event & { command?: string; source?: Element | null }) => {
-    const source = event.source instanceof HTMLElement ? event.source : this.trigger;
+  #triggersChanged() {
+    this.#panelController?.triggersChanged();
+    this.#syncValidity();
+  }
 
-    switch (event.command) {
-      case "--toggle":
-        this.#toggleFrom(source);
-        break;
-      case "--show":
-        this.#show(source);
-        break;
-      case "--hide":
-        this.hide();
-        break;
-      case "--clear":
-        this.clear();
-        break;
+  #handleCommand = (event: Event & { command?: string }) => {
+    if (event.command === "--clear") {
+      this.clear();
     }
   };
 
@@ -801,172 +717,18 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
     }
   };
 
-  #handleHostClick = (event: MouseEvent) => {
-    if (event.composedPath()[0] === this) {
-      this.trigger?.focus();
-    }
-  };
-
-  #handleDocumentPointerDown = (event: PointerEvent) => {
-    this.#pressedWhileOpen = this.panel?.matches(":popover-open") ? event.composedPath() : [];
-  };
-
-  #handleTriggerClick = (event: MouseEvent) => {
-    event.preventDefault();
-    this.#toggleFrom(this.trigger);
-  };
-
-  #handleTriggerKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      this.show();
-      return;
-    }
-
-    const typesCharacter =
-      event.key.length === 1 &&
-      event.key !== " " &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey;
-
-    if (typesCharacter && !this.#isDisabled) {
-      event.preventDefault();
-      this.#typeahead(event.key);
-    }
-  };
-
-  #typeahead(character: string) {
-    if (this.panel.matches(":popover-open")) {
-      this.search.value += character;
-    } else {
-      this.search.value = character;
-      this.#typedWhileClosed = true;
-      this.show();
-    }
-
-    this.dispatchEvent(new Event("search", { bubbles: true, composed: true }));
-  }
-
-  #handleBeforeToggle = (event: ToggleEvent) => {
-    if (event.newState === "open") {
-      this.listbox.scrollTop = 0;
-      this.#activateFirstOption();
-    }
-  };
-
-  #handleToggle = (event: ToggleEvent) => {
-    const open = event.newState === "open";
-    this.open = open;
-    this.#setState("open", open);
-    this.#customTrigger?.setAttribute("aria-expanded", String(open));
-
-    if (open) {
-      this.search.focus();
-
-      if (this.#typedWhileClosed) {
-        this.#typedWhileClosed = false;
-        this.search.setSelectionRange(this.search.value.length, this.search.value.length);
-      } else {
-        this.search.select();
-      }
-
-      return;
-    }
-
-    this.activeOption = null;
-    const focusLeftPage = document.activeElement === document.body || !document.activeElement;
-
-    if (focusLeftPage || this.#focusInPanel()) {
-      this.#returnFocus();
-    }
-  };
-
-  #focusInPanel() {
-    const focusedInShadow = this.shadowRoot?.activeElement;
-
-    if (focusedInShadow && this.panel.contains(focusedInShadow)) {
-      return true;
-    }
-
-    const focused = document.activeElement;
-    return Boolean(
-      focused &&
-      focused !== this &&
-      this.contains(focused) &&
-      !this.#customTrigger?.contains(focused),
-    );
-  }
-
-  #handlePanelKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Tab") {
-      return;
-    }
-
-    const tabElements = (
-      this.renderRoot.querySelector<HTMLSlotElement>('slot[name="tabs"]')?.assignedElements() ?? []
-    ).flatMap((element) => tabbable(element, { includeContainer: true }));
-    const stops: Element[] = [this.search, ...tabElements];
-    const current = event.composedPath()[0];
-    const first = stops[0];
-    const last = stops[stops.length - 1];
-
-    if (event.shiftKey ? current === first : current === last) {
-      event.preventDefault();
-      ((event.shiftKey ? last : first) as HTMLElement).focus();
-    }
-  };
-
-  #handleSearchInput = (event: Event) => {
-    event.stopPropagation();
-    this.dispatchEvent(new Event("search", { bubbles: true, composed: true }));
-  };
-
-  #handleSearchKeyDown = (event: KeyboardEvent) => {
-    switch (event.key) {
-      case "Enter":
-        event.preventDefault();
-
-        if (this.activeOption) {
-          this.#pick(this.activeOption);
-        }
-        break;
-      case "Escape":
-        if (this.search.value) {
-          event.preventDefault();
-          event.stopPropagation();
-          this.search.value = "";
-          this.dispatchEvent(new Event("search", { bubbles: true, composed: true }));
-        }
-        break;
-    }
-  };
-
-  #handleListboxMouseDown = (event: MouseEvent) => {
-    event.preventDefault();
-  };
-
-  #handleListboxClick = (event: MouseEvent) => {
-    const path = event.composedPath();
-    const option = this.#navigation?.availableOptions.find((candidate) => path.includes(candidate));
-
-    if (option) {
-      this.#pick(option as UseOption);
-    }
-  };
-
   #handleDefaultSlotChange = () => {
     if (!this.#initialized) {
       return;
     }
 
     this.#syncOptionSelection();
-    this.#activateFirstOption();
+    this.#listboxController?.optionsChanged();
   };
 
   #handleTriggerSlotChange = () => {
     if (this.#initialized) {
-      this.#attachCustomTrigger();
+      this.#triggersChanged();
     }
   };
 
@@ -1027,22 +789,12 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
           aria-controls="panel"
           aria-expanded=${String(this.open)}
           ?disabled=${this.#isDisabled}
-          @click=${this.#handleTriggerClick}
-          @keydown=${this.#handleTriggerKeyDown}
         >
           <slot name="selectedcontent"></slot>
           <use-caret variant="select" exportparts="icon-default: caret"></use-caret>
         </button>
       </slot>
-      <div
-        id="panel"
-        part="panel"
-        role="dialog"
-        popover="auto"
-        @beforetoggle=${this.#handleBeforeToggle}
-        @toggle=${this.#handleToggle}
-        @keydown=${this.#handlePanelKeyDown}
-      >
+      <div id="panel" part="panel" role="dialog" popover="auto">
         <input
           part="search"
           type="text"
@@ -1054,8 +806,6 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
           spellcheck="false"
           aria-label=${this.string("search")}
           placeholder=${this.string("search")}
-          @input=${this.#handleSearchInput}
-          @keydown=${this.#handleSearchKeyDown}
         />
         <slot name="tabs"></slot>
         <div
@@ -1063,8 +813,6 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
           part="listbox"
           role="listbox"
           aria-multiselectable=${String(this.multiple)}
-          @mousedown=${this.#handleListboxMouseDown}
-          @click=${this.#handleListboxClick}
         >
           <slot @slotchange=${this.#handleDefaultSlotChange}></slot>
         </div>
@@ -1126,6 +874,6 @@ export class UseSelectPanel extends LocalizedElement(UseLocaleElement, strings) 
 
 declare global {
   interface HTMLElementTagNameMap {
-    "use-select-panel": UseSelectPanel;
+    "use-select-panel-input": UseSelectPanelInput;
   }
 }

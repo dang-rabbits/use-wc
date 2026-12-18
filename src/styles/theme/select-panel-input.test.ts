@@ -5,12 +5,12 @@ import { html } from "lit";
 
 import "../tokens.css";
 import "../theme.css";
-import "../../elements/use-select-panel/use-select-panel";
+import "../../elements/use-select-panel-input/use-select-panel-input";
 import "../../elements/use-option/use-option";
-import { UseSelectPanel } from "../../elements/use-select-panel/use-select-panel";
+import { UseSelectPanelInput } from "../../elements/use-select-panel-input/use-select-panel-input";
 
 function trigger(id: string) {
-  const selectPanel = document.getElementById(id) as UseSelectPanel;
+  const selectPanel = document.getElementById(id) as UseSelectPanelInput;
   return selectPanel.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
 }
 
@@ -26,18 +26,18 @@ function triggerLook(id: string) {
 
 async function renderSelectPanels() {
   render(html`
-    <use-select-panel id="themed" aria-label="Themed">
+    <use-select-panel-input id="themed" aria-label="Themed">
       <use-option value="1">One</use-option>
-    </use-select-panel>
+    </use-select-panel-input>
     <use-theme-escape>
-      <use-select-panel id="escaped" aria-label="Escaped">
+      <use-select-panel-input id="escaped" aria-label="Escaped">
         <use-option value="1">One</use-option>
-      </use-select-panel>
+      </use-select-panel-input>
       <button id="native" type="button">Native</button>
     </use-theme-escape>
   `);
-  await (document.getElementById("themed") as UseSelectPanel).updateComplete;
-  await (document.getElementById("escaped") as UseSelectPanel).updateComplete;
+  await (document.getElementById("themed") as UseSelectPanelInput).updateComplete;
+  await (document.getElementById("escaped") as UseSelectPanelInput).updateComplete;
 }
 
 describe("select panel", () => {

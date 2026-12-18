@@ -3,17 +3,17 @@ import { render } from "vitest-browser-lit";
 import { html } from "lit";
 
 import "./use-selectedcontent";
-import "../use-select-panel/use-select-panel";
-import { UseSelectPanel } from "../use-select-panel/use-select-panel";
+import "../use-select-panel-input/use-select-panel-input";
+import { UseSelectPanelInput } from "../use-select-panel-input/use-select-panel-input";
 
 describe("use-selectedcontent", () => {
-  it("assigns itself to the selectedcontent slot inside a use-select-panel", async () => {
+  it("assigns itself to the selectedcontent slot inside a use-select-panel-input", async () => {
     render(html`
-      <use-select-panel placeholder="Choose">
+      <use-select-panel-input placeholder="Choose">
         <use-selectedcontent></use-selectedcontent>
-      </use-select-panel>
+      </use-select-panel-input>
     `);
-    const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+    const selectPanel = document.querySelector("use-select-panel-input") as UseSelectPanelInput;
     await selectPanel.updateComplete;
 
     const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
@@ -24,9 +24,9 @@ describe("use-selectedcontent", () => {
 
   it("keeps a slot the page set", () => {
     render(html`
-      <use-select-panel>
+      <use-select-panel-input>
         <use-selectedcontent slot="other"></use-selectedcontent>
-      </use-select-panel>
+      </use-select-panel-input>
     `);
 
     expect(document.querySelector("use-selectedcontent")?.slot).toBe("other");
@@ -34,11 +34,11 @@ describe("use-selectedcontent", () => {
 
   it("shows the value inside a custom trigger", async () => {
     render(html`
-      <use-select-panel placeholder="Choose">
+      <use-select-panel-input placeholder="Choose">
         <button type="button"><use-selectedcontent></use-selectedcontent></button>
-      </use-select-panel>
+      </use-select-panel-input>
     `);
-    const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+    const selectPanel = document.querySelector("use-select-panel-input") as UseSelectPanelInput;
     await selectPanel.updateComplete;
 
     const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
@@ -49,9 +49,9 @@ describe("use-selectedcontent", () => {
 
   it("stays unslotted with for", () => {
     render(html`
-      <use-select-panel>
+      <use-select-panel-input>
         <use-selectedcontent for="elsewhere"></use-selectedcontent>
-      </use-select-panel>
+      </use-select-panel-input>
     `);
 
     expect(document.querySelector("use-selectedcontent")?.hasAttribute("slot")).toBe(false);

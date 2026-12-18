@@ -245,6 +245,10 @@ export class UseOption extends LitElement {
       display: none;
     }
 
+    :host(:state(active)) {
+      background-color: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+    }
+
     /* Sized and centered here, on the slot itself, rather than left to the assigned or default
      content's own metrics — a plain space and a ✔ glyph (or a consumer's own slotted icons)
      don't share a width otherwise, which shifted every option sideways depending on its

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
-import { UseSelectPanel } from "./use-select-panel";
-import "./use-select-panel";
+import { UseSelectPanelInput } from "./use-select-panel-input";
+import "./use-select-panel-input";
 import "../use-option/use-option";
 import "../use-selectedcontent/use-selectedcontent";
 import "../use-control-set/use-control-set";
@@ -29,7 +29,7 @@ function personOptions(selectedId = "") {
 }
 
 function filterOptions(event: Event) {
-  const selectPanel = event.currentTarget as UseSelectPanel;
+  const selectPanel = event.currentTarget as UseSelectPanelInput;
   const query = selectPanel.query.trim().toLowerCase();
   const team =
     selectPanel.querySelector<HTMLInputElement>('[slot="tabs"] input:checked')?.value ?? "all";
@@ -72,10 +72,10 @@ const personStyles = html`
   </style>
 `;
 
-const meta: Meta<UseSelectPanel> = {
-  component: "use-select-panel",
+const meta: Meta<UseSelectPanelInput> = {
+  component: "use-select-panel-input",
   subcomponents: { "use-selectedcontent": "use-selectedcontent", "use-option": "use-option" },
-  title: "Web Components/use-select-panel",
+  title: "Web Components/use-select-panel-input",
   tags: ["autodocs", "!dev", "input"],
   args: {
     placeholder: "Choose a person",
@@ -83,10 +83,10 @@ const meta: Meta<UseSelectPanel> = {
     required: false,
     multiple: false,
   },
-  render: (args: UseSelectPanel, context) => html`
+  render: (args: UseSelectPanelInput, context) => html`
     ${personStyles}
     <label for="${context.id}-person">Bill to</label>
-    <use-select-panel
+    <use-select-panel-input
       id="${context.id}-person"
       name="person_id"
       placeholder=${args.placeholder}
@@ -96,12 +96,12 @@ const meta: Meta<UseSelectPanel> = {
       @search=${filterOptions}
     >
       ${personOptions()}
-    </use-select-panel>
+    </use-select-panel-input>
   `,
 };
 
 export default meta;
-type Story = StoryObj<UseSelectPanel>;
+type Story = StoryObj<UseSelectPanelInput>;
 
 /**
  * The trigger shows the placeholder until a pick puts a copy of the option in it. Typing fires
@@ -120,17 +120,17 @@ export const Theme: Story = {
  * form reset goes back to it.
  */
 export const WithValue: Story = {
-  render: (args: UseSelectPanel, context) => html`
+  render: (args: UseSelectPanelInput, context) => html`
     ${personStyles}
     <label for="${context.id}-person">Bill to</label>
-    <use-select-panel
+    <use-select-panel-input
       id="${context.id}-person"
       name="person_id"
       placeholder=${args.placeholder}
       @search=${filterOptions}
     >
       ${personOptions("2")}
-    </use-select-panel>
+    </use-select-panel-input>
   `,
 };
 
@@ -140,10 +140,10 @@ export const WithValue: Story = {
  * team; changing it leaves focus on it.
  */
 export const Tabs: Story = {
-  render: (args: UseSelectPanel, context) => html`
+  render: (args: UseSelectPanelInput, context) => html`
     ${personStyles}
     <label for="${context.id}-person">Bill to</label>
-    <use-select-panel
+    <use-select-panel-input
       id="${context.id}-person"
       name="person_id"
       placeholder=${args.placeholder}
@@ -159,7 +159,7 @@ export const Tabs: Story = {
         </label>
       </use-control-set>
       ${personOptions()}
-    </use-select-panel>
+    </use-select-panel-input>
   `,
 };
 
@@ -168,10 +168,10 @@ export const Tabs: Story = {
  * styles for the field.
  */
 export const SelectedContentSlot: Story = {
-  render: (args: UseSelectPanel, context) => html`
+  render: (args: UseSelectPanelInput, context) => html`
     ${personStyles}
     <label for="${context.id}-person">Bill to</label>
-    <use-select-panel
+    <use-select-panel-input
       id="${context.id}-person"
       name="person_id"
       placeholder=${args.placeholder}
@@ -179,13 +179,13 @@ export const SelectedContentSlot: Story = {
     >
       <div slot="selectedcontent" class="person-summary"></div>
       ${personOptions()}
-    </use-select-panel>
+    </use-select-panel-input>
   `,
 };
 
 function viewPerson(event: Event) {
   const controlSet = (event.currentTarget as HTMLElement).closest("use-control-set");
-  const selectPanel = controlSet?.querySelector("use-select-panel");
+  const selectPanel = controlSet?.querySelector("use-select-panel-input");
   const output = controlSet?.nextElementSibling;
   const person = people.find((candidate) => candidate.id === selectPanel?.value);
 
@@ -200,13 +200,13 @@ function viewPerson(event: Event) {
  * in a `use-control-set`. `anchoralign="end end"` lines the panel up with the caret's end edge.
  */
 export const SplitButton: Story = {
-  render: (args: UseSelectPanel, context) => html`
+  render: (args: UseSelectPanelInput, context) => html`
     ${personStyles}
     <use-control-set>
       <button type="button" @click=${viewPerson}>
         <use-selectedcontent for="${context.id}-person"></use-selectedcontent>
       </button>
-      <use-select-panel
+      <use-select-panel-input
         id="${context.id}-person"
         name="person_id"
         anchoralign="end end"
@@ -215,7 +215,7 @@ export const SplitButton: Story = {
       >
         <button type="button" aria-label="Choose a person"><use-caret></use-caret></button>
         ${personOptions("2")}
-      </use-select-panel>
+      </use-select-panel-input>
     </use-control-set>
     <output></output>
   `,
@@ -226,27 +226,31 @@ export const SplitButton: Story = {
  * needed. A `<use-selectedcontent>` inside it shows the value there.
  */
 export const CustomTrigger: Story = {
-  render: (args: UseSelectPanel) => html`
+  render: (args: UseSelectPanelInput) => html`
     ${personStyles}
-    <use-select-panel name="person_id" placeholder=${args.placeholder} @search=${filterOptions}>
+    <use-select-panel-input
+      name="person_id"
+      placeholder=${args.placeholder}
+      @search=${filterOptions}
+    >
       <button type="button">Bill to: <use-selectedcontent></use-selectedcontent></button>
       ${personOptions()}
-    </use-select-panel>
+    </use-select-panel-input>
   `,
 };
 
 /**
- * A trigger without a `<use-selectedcontent>` copies nothing, which suits an action button. With
- * `multiple`, the panel stays open after each pick, for adding several in a row, and the page
- * acts on `change`.
+ * A trigger without a `<use-selectedcontent>` copies nothing. With `multiple`, the panel stays
+ * open after each pick, for adding several in a row, and the page acts on `change`. A button that
+ * runs an action on the chosen option, storing nothing, is `use-search-panel` instead.
  */
 export const ActionTrigger: Story = {
   render: () => html`
     ${personStyles}
-    <use-select-panel multiple @search=${filterOptions}>
+    <use-select-panel-input multiple @search=${filterOptions}>
       <button type="button" class="small auxiliary">Add people</button>
       ${personOptions()}
-    </use-select-panel>
+    </use-select-panel-input>
   `,
 };
 
@@ -255,11 +259,11 @@ export const ActionTrigger: Story = {
  * panel stays open. It posts `name` once per value.
  */
 export const Multiple: Story = {
-  render: (_args: UseSelectPanel, context) => html`
+  render: (_args: UseSelectPanelInput, context) => html`
     ${personStyles}
     <form>
       <label for="${context.id}-people">Attendees</label>
-      <use-select-panel
+      <use-select-panel-input
         id="${context.id}-people"
         name="person_ids"
         multiple
@@ -268,7 +272,7 @@ export const Multiple: Story = {
         @change=${showFormData}
       >
         ${personOptions()}
-      </use-select-panel>
+      </use-select-panel-input>
       <p>Form data: <output></output></p>
     </form>
   `,
@@ -280,11 +284,11 @@ export const Multiple: Story = {
  * the value it was rendered with.
  */
 export const ClearAndReset: Story = {
-  render: (args: UseSelectPanel, context) => html`
+  render: (args: UseSelectPanelInput, context) => html`
     ${personStyles}
     <form @reset=${(event: Event) => setTimeout(() => showFormData(event))}>
       <label for="${context.id}-person">Bill to</label>
-      <use-select-panel
+      <use-select-panel-input
         id="${context.id}-person"
         name="person_id"
         placeholder=${args.placeholder}
@@ -292,7 +296,7 @@ export const ClearAndReset: Story = {
         @change=${showFormData}
       >
         ${personOptions("1")}
-      </use-select-panel>
+      </use-select-panel-input>
       <button type="button" commandfor="${context.id}-person" command="--clear">Clear</button>
       <button type="reset">Reset</button>
       <p>Form data: <output></output></p>
