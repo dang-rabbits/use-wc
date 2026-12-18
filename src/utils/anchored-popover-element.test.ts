@@ -103,7 +103,7 @@ describe("AnchoredPopoverElement", () => {
     expect(popup.style.getPropertyValue("position-anchor")).toBe("");
   });
 
-  it("reflects anchoralign with an end start default and keeps subclass styles", async () => {
+  it("defaults anchoralign to end start without writing it, and keeps subclass styles", async () => {
     render(html`
       <button>Anchor</button>
       <test-anchored-popover popover>Popup</test-anchored-popover>
@@ -112,7 +112,15 @@ describe("AnchoredPopoverElement", () => {
     const popup = document.querySelector("test-anchored-popover") as TestAnchoredPopover;
     await popup.updateComplete;
 
-    expect(popup.getAttribute("anchoralign")).toBe("end start");
+    expect(popup.anchoralign).toBe("end start");
+    expect(popup.hasAttribute("anchoralign")).toBe(false);
+
+    popup.anchoralign = "start start";
+    await popup.updateComplete;
+    expect(popup.getAttribute("anchoralign")).toBe("start start");
+
+    popup.removeAttribute("anchoralign");
+    expect(popup.anchoralign).toBe("end start");
     expect(getComputedStyle(popup).color).toBe("rgb(255, 0, 0)");
   });
 });

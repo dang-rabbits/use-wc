@@ -38,6 +38,58 @@ export default {
         }
       },
     },
+    {
+      name: "defaulted-property",
+      analyzePhase({ ts, node, moduleDoc }) {
+        if (node.kind !== ts.SyntaxKind.PropertyDeclaration) {
+          return;
+        }
+
+        const decorator = ts
+          .getDecorators?.(node)
+          ?.find(
+            (candidate) =>
+              ts.isCallExpression(candidate.expression) &&
+              candidate.expression.expression.getText() === "defaultedProperty",
+          );
+
+        if (!decorator) {
+          return;
+        }
+
+        const classNode = node.parent;
+        const className = classNode.name?.getText();
+        const classDoc = moduleDoc?.declarations?.find(
+          (declaration) => declaration.name === className,
+        );
+
+        if (!classDoc) {
+          return;
+        }
+
+        const name = node.name.getText();
+        const defaultValue = decorator.expression.arguments[0]?.getText();
+        const type = node.type ? { text: node.type.getText() } : { text: "string" };
+        const member = classDoc.members?.find((candidate) => candidate.name === name);
+
+        if (member) {
+          Object.assign(member, { type, default: defaultValue, attribute: name, reflects: true });
+        } else {
+          classDoc.members = [
+            ...(classDoc.members ?? []),
+            { kind: "field", name, type, default: defaultValue, attribute: name, reflects: true },
+          ];
+        }
+
+        const attributes = (classDoc.attributes ?? []).filter(
+          (attribute) => attribute.name !== name,
+        );
+        classDoc.attributes = [
+          ...attributes,
+          { name, type, default: defaultValue, fieldName: name },
+        ];
+      },
+    },
     customElementVsCodePlugin(),
   ],
 };
