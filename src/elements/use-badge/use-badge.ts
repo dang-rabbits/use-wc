@@ -1,8 +1,9 @@
 import { LitElement, css, html } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import createId from "../../utils/create-id";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
 import { AnchorController } from "../../controllers/anchor-controller";
+import { defaultedProperty } from "../../utils/defaulted-property";
 
 /**
  * `use-badge` renders a small indicator anchored to another element's corner, using
@@ -52,9 +53,10 @@ import { AnchorController } from "../../controllers/anchor-controller";
  * ## Side effects
  *
  * The badge is a sibling of its anchor rather than a child, so **as a side effect, a badge
- * mutates its anchor element**: it appends its own id to the anchor's `aria-describedby`
- * (preserving any ids already there, the same way `anchor-name` is appended rather than
- * replaced) to keep its content connected to the anchor for assistive technology. This means a
+ * mutates its anchor element**: it adds itself to the anchor's `ariaDescribedByElements`
+ * (preserving any descriptions already there, the same way `anchor-name` is appended rather than
+ * replaced, and adding itself again if a morph or re-render strips it) to keep its content
+ * connected to the anchor for assistive technology. The badge needs no id for this. This means a
  * badge's content, or its `aria-label` when set, is announced as part of interacting with the
  * anchor, e.g. "Inbox button, 3". A `dot` badge has no content of its own, so set `aria-label`
  * directly on `<use-badge>` for a meaningful description (e.g. `aria-label="3 unread messages"`);
@@ -82,6 +84,7 @@ import { AnchorController } from "../../controllers/anchor-controller";
 export class UseBadge extends LitElement {
   #internals: ElementInternals;
   #anchorController: AnchorController;
+  #attributes = new LightDomAttributesController(this);
 
   @property({ type: String, reflect: true })
   anchortarget?: string;
@@ -89,14 +92,14 @@ export class UseBadge extends LitElement {
   @property({ type: Boolean, reflect: true })
   dot = false;
 
-  @property({ type: String, reflect: true })
-  blockalign: "start" | "end" = "start";
+  @defaultedProperty("start")
+  declare blockalign: "start" | "end";
 
-  @property({ type: String, reflect: true })
-  inlinealign: "start" | "end" = "end";
+  @defaultedProperty("end")
+  declare inlinealign: "start" | "end";
 
-  @property({ type: String, reflect: true })
-  options = "";
+  @defaultedProperty("")
+  declare options: string;
 
   get #noAria() {
     return this.options.split(/\s+/).includes("noaria");
@@ -126,7 +129,6 @@ export class UseBadge extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
-    this.#ensureId();
     this.#resolveAnchor();
   }
 
@@ -154,40 +156,17 @@ export class UseBadge extends LitElement {
     this.#attachDescribedBy(this.#anchorController.anchorElement);
   }
 
-  #ensureId() {
-    if (!this.id) {
-      this.id = createId();
-    }
-  }
-
   #attachDescribedBy(anchorElement: Element | null) {
     if (!(anchorElement instanceof HTMLElement) || this.#noAria) {
       return;
     }
 
-    this.#ensureId();
-
-    const describedByIds = (anchorElement.getAttribute("aria-describedby") ?? "")
-      .split(/\s+/)
-      .filter(Boolean);
-    if (!describedByIds.includes(this.id)) {
-      describedByIds.push(this.id);
-      anchorElement.setAttribute("aria-describedby", describedByIds.join(" "));
-    }
+    this.#attributes.includeReferences(anchorElement, { ariaDescribedByElements: [this] });
   }
 
   #detachDescribedBy(anchorElement: Element | null) {
-    if (!(anchorElement instanceof HTMLElement)) {
-      return;
-    }
-
-    const describedByIds = (anchorElement.getAttribute("aria-describedby") ?? "")
-      .split(/\s+/)
-      .filter((id) => id && id !== this.id);
-    if (describedByIds.length > 0) {
-      anchorElement.setAttribute("aria-describedby", describedByIds.join(" "));
-    } else {
-      anchorElement.removeAttribute("aria-describedby");
+    if (anchorElement) {
+      this.#attributes.release(anchorElement);
     }
   }
 
