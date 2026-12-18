@@ -3,9 +3,9 @@
  * option in its `<selectedcontent>`. A pick replaces its content with a copy of the picked option,
  * and with nothing picked, the select panel puts its `placeholder` in it.
  *
- * It assigns itself to the `selectedcontent` slot unless it already has a `slot` or a `for`, so
- * placed directly inside a `use-select-panel-input` it shows in the default trigger without a `slot`
- * attribute:
+ * Placed directly inside a `use-select-panel-input` without a `slot` or a `for`, the select panel
+ * assigns it to its `selectedcontent` slot, so it shows in the default trigger without a `slot`
+ * attribute, and goes back there after a morph or re-render strips the attribute:
  *
  * ```html
  * <use-select-panel-input name="person_id" placeholder="Choose a person">
@@ -42,10 +42,6 @@ export class UseSelectedContent extends HTMLElement {
   static observedAttributes = ["for"];
 
   connectedCallback() {
-    if (!this.hasAttribute("slot") && !this.hasAttribute("for")) {
-      this.slot = "selectedcontent";
-    }
-
     this.#announce();
   }
 

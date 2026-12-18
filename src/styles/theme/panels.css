@@ -174,4 +174,22 @@
       all: revert-layer;
     }
   }
+
+  use-select-panel-input:state(placeholder-shown)::part(selectedcontent) {
+    color: var(--usewc-color-input-text-placeholder);
+  }
+
+  use-theme-escape use-select-panel-input:state(placeholder-shown)::part(selectedcontent) {
+    all: revert-layer;
+  }
+
+  use-select-panel-input[multiple]::part(selectedcontent) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--usewc-layout-input-gap-inline);
+  }
+
+  use-theme-escape use-select-panel-input[multiple]::part(selectedcontent) {
+    all: revert-layer;
+  }
 }

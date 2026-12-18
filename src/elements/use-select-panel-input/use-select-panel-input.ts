@@ -4,6 +4,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
 import { ListboxController } from "../../controllers/listbox-controller";
 import { PanelController } from "../../controllers/panel-controller";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
 import { UsePickEvent, followOptionLink } from "../../utils/use-pick-event";
 import { anchorPositioningStyles } from "../../utils/anchor-positioning-styles";
 import type { UseOption } from "../use-option/use-option";
@@ -12,6 +13,16 @@ import "../use-selectedcontent/use-selectedcontent";
 import strings from "./use-select-panel-input.strings.json";
 
 const OWN_SLOTS = new Set(["trigger", "selectedcontent", "tabs"]);
+
+const OWN_SELECTED_CONTENT_SELECTOR =
+  ':scope > use-selectedcontent:not([for]):is(:not([slot]), [slot="selectedcontent"])';
+
+function isOwnChild(node: Node) {
+  return (
+    node instanceof Element &&
+    (OWN_SLOTS.has(node.slot) || node.matches(OWN_SELECTED_CONTENT_SELECTOR))
+  );
+}
 
 function optionValue(option: UseOption) {
   return (
@@ -59,18 +70,19 @@ function cloneNodes(nodes: Node[]) {
  *
  * **Trigger and selected content.** It renders its own trigger, a button with a caret that
  * `::part(trigger)` styles. Whatever fills the `selectedcontent` slot shows the value: a
- * `<use-selectedcontent>` assigns itself to it, and any other element can take
- * `slot="selectedcontent"`. A pick replaces that element's content with a copy of the option, and
- * with nothing picked, it holds the `placeholder`. Without either, the select panel adds a
- * `<use-selectedcontent>` itself. The copy stays in light DOM, so the page's styles for the
- * option's markup still reach it.
+ * `<use-selectedcontent>` directly inside goes there without a `slot`, and any other element can
+ * take `slot="selectedcontent"`. A pick replaces that element's content with a copy of the option,
+ * and with nothing picked, it holds the `placeholder`. The copy stays in light DOM, so the page's
+ * styles for the option's markup still reach it. Without either, the copy goes in the trigger's
+ * own `selectedcontent` part, in shadow DOM, and the select panel adds nothing to the page.
  *
  * The first `<button>` directly inside the select panel replaces the default trigger, the way a
  * customizable `<select>` takes its first `<button>`. A `<use-selectedcontent>` inside it shows the
  * value there; without one, nothing is copied, which suits an action button such as Add task or a
  * caret. The select panel opens the panel from a click on it, sets its `aria-haspopup` and
  * `aria-expanded`, returns focus to it when the panel closes, and disables it while the select
- * panel is disabled.
+ * panel is disabled. Those attributes come back when a morph or re-render strips them, so plain
+ * `<button type="button">` markup from the server is enough.
  *
  * A `<use-selectedcontent for="person">` shows the value of the select panel with that `id` from
  * anywhere in the same document or shadow root, alongside any inside it. A split button is a page
@@ -130,6 +142,8 @@ function cloneNodes(nodes: Node[]) {
  * placeholder.
  * @slot tabs - Controls above the options, such as filters, reachable by Tab.
  * @csspart trigger - The default trigger.
+ * @csspart selectedcontent - Where the default trigger shows the value when no element fills the
+ * `selectedcontent` slot.
  * @csspart caret - The default trigger's built-in caret, `use-caret`'s `icon-default`.
  * @csspart panel - The popover holding the search box, the tabs and the options.
  * @csspart search - The search box.
@@ -189,6 +203,9 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   @query('[part="trigger"]', true)
   private defaultTrigger!: HTMLButtonElement;
 
+  @query('[part="selectedcontent"]', true)
+  private selectedContentFallback!: HTMLElement;
+
   #internals: ElementInternals;
   #values: string[] = [];
   #copies = new Map<string, Node[]>();
@@ -200,6 +217,8 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   #panelController: PanelController | null = null;
   #listboxController: ListboxController | null = null;
   #mutationObserver: MutationObserver;
+  #attributes = new LightDomAttributesController(this);
+  #renderedSelectedContent = new WeakMap<HTMLElement, Node[]>();
 
   constructor() {
     super();
@@ -239,7 +258,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   /** Every `use-option` in the list, in order, including hidden and disabled ones. */
   get options(): UseOption[] {
     return Array.from(this.children).flatMap((child) => {
-      if (child.hasAttribute("slot")) {
+      if (child.hasAttribute("slot") || isOwnChild(child)) {
         return [];
       }
 
@@ -338,7 +357,12 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
       return customTrigger.querySelector<HTMLElement>("use-selectedcontent:not([for])");
     }
 
-    return this.querySelector<HTMLElement>(':scope > [slot="selectedcontent"]');
+    return (
+      this.querySelector<HTMLElement>(':scope > [slot="selectedcontent"]') ??
+      this.querySelector<HTMLElement>(OWN_SELECTED_CONTENT_SELECTOR) ??
+      this.selectedContentFallback ??
+      null
+    );
   }
 
   get #linkedSelectedContents(): HTMLElement[] {
@@ -431,9 +455,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   }
 
   #initialize() {
-    if (!this.#panelController?.customTrigger && !this.#selectedContent) {
-      this.append(document.createElement("use-selectedcontent"));
-    }
+    this.#syncSelectedContentSlot();
 
     const selectedOptions = this.options.filter((option) => option.hasAttribute("selected"));
     const selectedValues = selectedOptions.map(optionValue);
@@ -513,23 +535,50 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   }
 
   #renderSelectedContentInto(selectedContent: HTMLElement) {
+    selectedContent.replaceChildren(...this.#selectedContentNodes());
+    this.#renderedSelectedContent.set(selectedContent, Array.from(selectedContent.childNodes));
+  }
+
+  #selectedContentNodes(): Node[] {
     if (this.#values.length === 0) {
-      selectedContent.replaceChildren(this.placeholder);
-      return;
+      return [document.createTextNode(this.placeholder)];
     }
 
     if (!this.multiple) {
-      selectedContent.replaceChildren(...cloneNodes(this.#copies.get(this.#values[0]) ?? []));
-      return;
+      return cloneNodes(this.#copies.get(this.#values[0]) ?? []);
     }
 
-    selectedContent.replaceChildren(
-      ...this.#values.map((value) => {
-        const wrapper = document.createElement("span");
-        wrapper.append(...cloneNodes(this.#copies.get(value) ?? []));
-        return wrapper;
-      }),
-    );
+    return this.#values.map((value) => {
+      const wrapper = document.createElement("span");
+      wrapper.append(...cloneNodes(this.#copies.get(value) ?? []));
+      return wrapper;
+    });
+  }
+
+  #renderChangedSelectedContent() {
+    for (const selectedContent of this.#selectedContents) {
+      const rendered = this.#renderedSelectedContent.get(selectedContent) ?? [];
+      const current = Array.from(selectedContent.childNodes);
+      const unchanged =
+        rendered.length === current.length &&
+        rendered.every((node, index) => node === current[index]);
+
+      if (!unchanged) {
+        this.#renderSelectedContentInto(selectedContent);
+      }
+    }
+  }
+
+  #syncSelectedContentSlot() {
+    const selectedContent = this.#panelController?.customTrigger
+      ? null
+      : this.querySelector<HTMLElement>(OWN_SELECTED_CONTENT_SELECTOR);
+
+    this.#attributes.releaseExcept(selectedContent ? [selectedContent] : []);
+
+    if (selectedContent) {
+      this.#attributes.set(selectedContent, { slot: "selectedcontent" });
+    }
   }
 
   #syncPlaceholderState() {
@@ -670,7 +719,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   #isOptionMutation(record: MutationRecord) {
     if (record.target === this) {
       const nodes = [...record.addedNodes, ...record.removedNodes];
-      return nodes.some((node) => !(node instanceof Element && OWN_SLOTS.has(node.slot)));
+      return nodes.some((node) => !isOwnChild(node));
     }
 
     let element: Element | null =
@@ -680,7 +729,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
       element = element.parentElement;
     }
 
-    return Boolean(element && !OWN_SLOTS.has(element.slot));
+    return Boolean(element && !isOwnChild(element));
   }
 
   #handleMutations(records: MutationRecord[]) {
@@ -692,6 +741,8 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
       this.#triggersChanged();
     }
 
+    this.#renderChangedSelectedContent();
+
     if (!records.some((record) => this.#isOptionMutation(record))) {
       return;
     }
@@ -702,6 +753,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
 
   #triggersChanged() {
     this.#panelController?.triggersChanged();
+    this.#syncSelectedContentSlot();
     this.#syncValidity();
   }
 
@@ -790,7 +842,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
           aria-expanded=${String(this.open)}
           ?disabled=${this.#isDisabled}
         >
-          <slot name="selectedcontent"></slot>
+          <slot name="selectedcontent"><span part="selectedcontent"></span></slot>
           <use-caret variant="select" exportparts="icon-default: caret"></use-caret>
         </button>
       </slot>
@@ -842,7 +894,8 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
         font: inherit;
       }
 
-      ::slotted([slot="selectedcontent"]) {
+      ::slotted([slot="selectedcontent"]),
+      [part="selectedcontent"] {
         flex: 1 1 auto;
         min-inline-size: 0;
       }

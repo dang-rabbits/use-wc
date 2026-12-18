@@ -9,6 +9,8 @@ import "../use-option/use-option";
 import "../use-selectedcontent/use-selectedcontent";
 import { UseSelectPanelInput } from "./use-select-panel-input";
 import { UseOption } from "../use-option/use-option";
+import { morph, removeAttributes, replaceWithClone, settle } from "../../utils/morph-test-helpers";
+import { idiomorphCallbacks } from "../../morph/morph";
 import "../../styles/tokens.css";
 import "../../styles/theme.css";
 
@@ -186,7 +188,9 @@ describe("use-select-panel-input", () => {
   describe("picking", () => {
     it("copies the picked option into the selected content and fires input and change", async () => {
       const { selectPanel, options } = await renderSelectPanel(defaultSelectPanel(fruitOptions));
-      const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
+      const selectedContent = selectPanel.shadowRoot?.querySelector(
+        '[part="selectedcontent"]',
+      ) as HTMLElement;
       const events: string[] = [];
       selectPanel.addEventListener("input", () => events.push("input"));
       selectPanel.addEventListener("change", () => events.push("change"));
@@ -204,11 +208,28 @@ describe("use-select-panel-input", () => {
       await waitFor(() => !isOpen(selectPanel), "the panel to close");
     });
 
-    it("adds a use-selectedcontent when the page supplies none", async () => {
-      const { selectPanel } = await renderSelectPanel(defaultSelectPanel(fruitOptions));
-      const selectedContent = selectPanel.querySelector("use-selectedcontent");
+    it("shows the value in its own part when the page supplies no selected content", async () => {
+      const { selectPanel, options } = await renderSelectPanel(defaultSelectPanel(fruitOptions));
+      const fallback = selectPanel.shadowRoot?.querySelector('[part="selectedcontent"]');
 
-      expect(selectedContent?.slot).toBe("selectedcontent");
+      expect(selectPanel.querySelector("use-selectedcontent")).toBeNull();
+      expect(fallback?.textContent).toBe("Choose a fruit");
+
+      await openPanel(selectPanel);
+      options[2].click();
+
+      expect(selectPanel.querySelector("use-selectedcontent")).toBeNull();
+      expect(fallback?.innerHTML).toBe("<strong>Cherry</strong> <em>red</em>");
+    });
+
+    it("assigns a use-selectedcontent directly inside to the selectedcontent slot", async () => {
+      const { selectPanel } = await renderSelectPanel(
+        defaultSelectPanel(html`<use-selectedcontent></use-selectedcontent>${fruitOptions}`),
+      );
+      const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
+
+      expect(selectedContent.assignedSlot?.name).toBe("selectedcontent");
+      expect(selectPanel.options).toHaveLength(3);
     });
 
     it("shows the value in any element in the selectedcontent slot", async () => {
@@ -340,7 +361,9 @@ describe("use-select-panel-input", () => {
           ${fruitOptionsWithApple}
         </use-select-panel-input>`,
       );
-      const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
+      const selectedContent = selectPanel.shadowRoot?.querySelector(
+        '[part="selectedcontent"]',
+      ) as HTMLElement;
 
       options[0].remove();
       await selectPanel.updateComplete;
@@ -799,7 +822,7 @@ describe("use-select-panel-input", () => {
     it("names the trigger with its label and value", async () => {
       const { selectPanel, trigger } = await renderSelectPanel(defaultSelectPanel(fruitOptions));
       const label = document.querySelector("label") as HTMLLabelElement;
-      const selectedContent = selectPanel.querySelector("use-selectedcontent");
+      const selectedContent = selectPanel.shadowRoot?.querySelector('[part="selectedcontent"]');
 
       expect(trigger.ariaLabelledByElements).toEqual([label, selectedContent]);
     });
@@ -814,6 +837,95 @@ describe("use-select-panel-input", () => {
       selectPanel.show();
 
       expect(isOpen(selectPanel)).toBe(false);
+    });
+  });
+
+  describe("morphing", () => {
+    const customTriggerMarkup = `<use-select-panel-input id="fruit" name="fruit" placeholder="Choose a fruit" multiple>
+      <button type="button" id="custom">Add fruit</button>
+      <use-option value="apple">Apple</use-option>
+      <use-option value="cherry">Cherry</use-option>
+    </use-select-panel-input>`;
+
+    async function renderFromMarkup(markup: string) {
+      const container = document.createElement("div");
+      container.innerHTML = `<label for="fruit">Fruit</label>${markup}`;
+      document.body.replaceChildren(container);
+      const selectPanel = container.querySelector("use-select-panel-input") as UseSelectPanelInput;
+      await selectPanel.updateComplete;
+      return selectPanel;
+    }
+
+    it("takes back a custom trigger whose attributes were stripped without a morph hook", async () => {
+      const selectPanel = await renderFromMarkup(customTriggerMarkup);
+      const custom = selectPanel.querySelector("#custom") as HTMLButtonElement;
+
+      removeAttributes([custom], ["slot", "aria-haspopup", "aria-expanded"]);
+      await settle();
+
+      expect(custom.assignedSlot?.name).toBe("trigger");
+      expect(custom.getAttribute("aria-haspopup")).toBe("dialog");
+      expect(custom.getAttribute("aria-expanded")).toBe("false");
+
+      await userEvent.click(custom);
+      await waitFor(() => isOpen(selectPanel), "the panel to open");
+
+      expect(custom.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("keeps working after the server markup is morphed over it with the use-wc/morph hook", async () => {
+      const selectPanel = await renderFromMarkup(customTriggerMarkup);
+      const custom = selectPanel.querySelector("#custom") as HTMLButtonElement;
+
+      morph(selectPanel, customTriggerMarkup, idiomorphCallbacks);
+      await settle();
+
+      expect(selectPanel.querySelector("#custom")).toBe(custom);
+      expect(custom.assignedSlot?.name).toBe("trigger");
+      expect(custom.getAttribute("aria-haspopup")).toBe("dialog");
+
+      await userEvent.click(custom);
+      await waitFor(() => isOpen(selectPanel), "the panel to open");
+      selectPanel.options[1].click();
+
+      expect(selectPanel.values).toEqual(["cherry"]);
+    });
+
+    it("adopts a custom trigger replaced by an equal new one", async () => {
+      const selectPanel = await renderFromMarkup(customTriggerMarkup);
+      const custom = selectPanel.querySelector("#custom") as HTMLButtonElement;
+
+      const replacement = replaceWithClone(
+        custom,
+        '<button type="button" id="custom">Add fruit</button>',
+      );
+      await settle();
+
+      expect(selectPanel.trigger).toBe(replacement);
+      expect(replacement.assignedSlot?.name).toBe("trigger");
+      expect(replacement.getAttribute("aria-expanded")).toBe("false");
+
+      await userEvent.click(replacement);
+      await waitFor(() => isOpen(selectPanel), "the panel to open");
+    });
+
+    it("keeps showing the value in a use-selectedcontent the morph emptied", async () => {
+      const markup = `<use-select-panel-input id="fruit" name="fruit" placeholder="Choose a fruit">
+        <use-selectedcontent></use-selectedcontent>
+        <use-option value="apple" selected>Apple</use-option>
+        <use-option value="cherry">Cherry</use-option>
+      </use-select-panel-input>`;
+      const selectPanel = await renderFromMarkup(markup);
+      const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
+
+      expect(selectedContent.textContent).toBe("Apple");
+
+      morph(selectPanel, markup, idiomorphCallbacks);
+      await settle();
+
+      expect(selectedContent.assignedSlot?.name).toBe("selectedcontent");
+      expect(selectedContent.textContent).toBe("Apple");
+      expect(selectPanel.value).toBe("apple");
     });
   });
 });

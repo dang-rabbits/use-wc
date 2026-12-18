@@ -3,6 +3,7 @@ import { userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-lit";
 import { html } from "lit";
 import type { TemplateResult } from "lit";
+import { removeAttributes, settle } from "../../utils/morph-test-helpers";
 
 import "./use-search-panel";
 import "../use-option/use-option";
@@ -379,6 +380,28 @@ describe("use-search-panel", () => {
       added.textContent = "JPC-1 Measure twice";
       searchPanel.prepend(added);
       await waitFor(() => searchPanel.activeOption === added, "the added option to be active");
+    });
+  });
+
+  describe("morphing", () => {
+    it("takes back a trigger whose attributes were stripped without a morph hook", async () => {
+      const { searchPanel } = await renderSearchPanel(html`
+        <button type="button">Start timer…</button>
+        ${taskOptions}
+      `);
+      const trigger = searchPanel.querySelector("button") as HTMLButtonElement;
+
+      removeAttributes([trigger], ["slot", "aria-haspopup", "aria-expanded"]);
+      await settle();
+
+      expect(trigger.assignedSlot?.name).toBe("trigger");
+      expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+      await userEvent.click(trigger);
+      await waitFor(() => isOpen(searchPanel), "the panel to open");
+
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
     });
   });
 });
