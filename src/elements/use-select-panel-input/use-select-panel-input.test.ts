@@ -4,10 +4,10 @@ import { render } from "vitest-browser-lit";
 import { html } from "lit";
 import type { TemplateResult } from "lit";
 
-import "./use-select-panel";
+import "./use-select-panel-input";
 import "../use-option/use-option";
 import "../use-selectedcontent/use-selectedcontent";
-import { UseSelectPanel } from "./use-select-panel";
+import { UseSelectPanelInput } from "./use-select-panel-input";
 import { UseOption } from "../use-option/use-option";
 import "../../styles/tokens.css";
 import "../../styles/theme.css";
@@ -30,20 +30,21 @@ function waitFor(condition: () => boolean, description: string) {
   });
 }
 
-function parts(selectPanel: UseSelectPanel) {
+function parts(selectPanel: UseSelectPanelInput) {
   const root = selectPanel.shadowRoot as ShadowRoot;
   return {
     trigger: root.querySelector<HTMLButtonElement>('[part="trigger"]') as HTMLButtonElement,
     panel: root.querySelector<HTMLElement>('[part="panel"]') as HTMLElement,
     search: root.querySelector<HTMLInputElement>('[part="search"]') as HTMLInputElement,
+    listbox: root.querySelector<HTMLElement>('[part="listbox"]') as HTMLElement,
   };
 }
 
-function isOpen(selectPanel: UseSelectPanel) {
+function isOpen(selectPanel: UseSelectPanelInput) {
   return parts(selectPanel).panel.matches(":popover-open");
 }
 
-async function openPanel(selectPanel: UseSelectPanel) {
+async function openPanel(selectPanel: UseSelectPanelInput) {
   selectPanel.show();
   await waitFor(() => isOpen(selectPanel), "the panel to open");
   await waitFor(
@@ -65,8 +66,8 @@ const fruitOptionsWithApple = html`
 `;
 
 function defaultSelectPanel(content: TemplateResult) {
-  return html`<use-select-panel id="fruit" name="fruit" placeholder="Choose a fruit"
-    >${content}</use-select-panel
+  return html`<use-select-panel-input id="fruit" name="fruit" placeholder="Choose a fruit"
+    >${content}</use-select-panel-input
   >`;
 }
 
@@ -80,20 +81,20 @@ async function renderSelectPanel(selectPanelTemplate: TemplateResult) {
   `);
 
   const form = document.querySelector("form") as HTMLFormElement;
-  const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+  const selectPanel = document.querySelector("use-select-panel-input") as UseSelectPanelInput;
   await selectPanel.updateComplete;
   const options = Array.from(selectPanel.querySelectorAll<UseOption>("use-option"));
   return { form, selectPanel, options, ...parts(selectPanel) };
 }
 
-describe("use-select-panel", () => {
+describe("use-select-panel-input", () => {
   describe("form value", () => {
     it("posts its name and value, and a form reset restores them", async () => {
       const { form, selectPanel, options } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit" placeholder="Choose a fruit">
+        html`<use-select-panel-input id="fruit" name="fruit" placeholder="Choose a fruit">
           <use-selectedcontent></use-selectedcontent>
           ${fruitOptionsWithApple}
-        </use-select-panel>`,
+        </use-select-panel-input>`,
       );
       const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
 
@@ -117,11 +118,11 @@ describe("use-select-panel", () => {
 
     it("keeps selected content rendered with its value, and restores it on reset", async () => {
       const { form, selectPanel } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit">
+        html`<use-select-panel-input id="fruit" name="fruit">
           <use-selectedcontent><b>Kiwi</b></use-selectedcontent>
           <use-option value="kiwi" selected>Kiwi fruit</use-option>
           ${fruitOptions}
-        </use-select-panel>`,
+        </use-select-panel-input>`,
       );
       const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
 
@@ -136,12 +137,12 @@ describe("use-select-panel", () => {
 
     it("posts every value with multiple", async () => {
       const { form, selectPanel, options } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit" multiple>
+        html`<use-select-panel-input id="fruit" name="fruit" multiple>
           <use-selectedcontent></use-selectedcontent>
           <use-option value="apple" selected>Apple</use-option>
           <use-option value="banana">Banana</use-option>
           <use-option value="cherry">Cherry</use-option>
-        </use-select-panel>`,
+        </use-select-panel-input>`,
       );
       const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
 
@@ -167,10 +168,10 @@ describe("use-select-panel", () => {
 
     it("is invalid while required and empty", async () => {
       const { selectPanel } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit" required>
+        html`<use-select-panel-input id="fruit" name="fruit" required>
           <use-selectedcontent></use-selectedcontent>
           ${fruitOptions}
-        </use-select-panel>`,
+        </use-select-panel-input>`,
       );
 
       expect(selectPanel.checkValidity()).toBe(false);
@@ -240,16 +241,27 @@ describe("use-select-panel", () => {
     });
 
     it("moves through the options with the arrow keys and picks with Enter", async () => {
-      const { selectPanel, options, search, trigger } = await renderSelectPanel(
+      const { selectPanel, options, search, listbox, trigger } = await renderSelectPanel(
         defaultSelectPanel(fruitOptions),
       );
 
       await openPanel(selectPanel);
 
+      expect(search.getAttribute("role")).toBe("combobox");
+      expect(listbox.hasAttribute("tabindex")).toBe(false);
       expect(selectPanel.activeOption).toBe(options[0]);
       expect(search.ariaActiveDescendantElement).toBe(options[0]);
 
       await userEvent.keyboard("{ArrowDown}");
+
+      expect(selectPanel.shadowRoot?.activeElement).toBe(search);
+      expect(selectPanel.activeOption).toBe(options[2]);
+
+      await userEvent.keyboard("{ArrowDown}");
+
+      expect(selectPanel.activeOption).toBe(options[0]);
+
+      await userEvent.keyboard("{ArrowUp}");
 
       expect(selectPanel.activeOption).toBe(options[2]);
 
@@ -258,6 +270,30 @@ describe("use-select-panel", () => {
       expect(selectPanel.value).toBe("cherry");
       await waitFor(() => !isOpen(selectPanel), "the panel to close");
       expect(selectPanel.shadowRoot?.activeElement).toBe(trigger);
+    });
+
+    it("picks the first option with Enter in the search box", async () => {
+      const { selectPanel } = await renderSelectPanel(defaultSelectPanel(fruitOptions));
+
+      await openPanel(selectPanel);
+      await userEvent.keyboard("{Enter}");
+
+      expect(selectPanel.value).toBe("apple");
+      await waitFor(() => !isOpen(selectPanel), "the panel to close");
+    });
+
+    it("keeps focus in the search box when an option is clicked", async () => {
+      const { selectPanel, options, search } = await renderSelectPanel(
+        html`<use-select-panel-input id="fruit" name="fruit" multiple>
+          ${fruitOptions}
+        </use-select-panel-input>`,
+      );
+
+      await openPanel(selectPanel);
+      await userEvent.click(options[2]);
+
+      expect(selectPanel.values).toEqual(["cherry"]);
+      expect(selectPanel.shadowRoot?.activeElement).toBe(search);
     });
   });
 
@@ -277,7 +313,9 @@ describe("use-select-panel", () => {
 
     it("keeps only the last picked option in list order when multiple is removed", async () => {
       const { form, selectPanel } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit" multiple>${fruitOptions}</use-select-panel>`,
+        html`<use-select-panel-input id="fruit" name="fruit" multiple
+          >${fruitOptions}</use-select-panel-input
+        >`,
       );
       selectPanel.values = ["cherry", "apple"];
 
@@ -298,9 +336,9 @@ describe("use-select-panel", () => {
 
     it("leaves out a value it has no option for, but keeps a picked one whose option is gone", async () => {
       const { selectPanel, options } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit" placeholder="Choose a fruit">
+        html`<use-select-panel-input id="fruit" name="fruit" placeholder="Choose a fruit">
           ${fruitOptionsWithApple}
-        </use-select-panel>`,
+        </use-select-panel-input>`,
       );
       const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
 
@@ -383,10 +421,10 @@ describe("use-select-panel", () => {
   describe("clearing", () => {
     it("puts the placeholder back and fires input and change", async () => {
       const { form, selectPanel } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit" placeholder="Choose a fruit">
+        html`<use-select-panel-input id="fruit" name="fruit" placeholder="Choose a fruit">
           <use-selectedcontent></use-selectedcontent>
           ${fruitOptionsWithApple}
-        </use-select-panel>`,
+        </use-select-panel-input>`,
       );
       const selectedContent = selectPanel.querySelector("use-selectedcontent") as HTMLElement;
       const events: string[] = [];
@@ -406,10 +444,10 @@ describe("use-select-panel", () => {
 
     it("clears from a --clear command event", async () => {
       const { selectPanel } = await renderSelectPanel(
-        html`<use-select-panel id="fruit" name="fruit">
+        html`<use-select-panel-input id="fruit" name="fruit">
           <use-selectedcontent></use-selectedcontent>
           ${fruitOptionsWithApple}
-        </use-select-panel>`,
+        </use-select-panel-input>`,
       );
       const command = new Event("command") as Event & { command: string };
       command.command = "--clear";
@@ -529,14 +567,14 @@ describe("use-select-panel", () => {
           <button type="button" id="before">
             <use-selectedcontent for="fruit"></use-selectedcontent>
           </button>
-          <use-select-panel id="fruit" name="fruit" placeholder="Choose a fruit">
+          <use-select-panel-input id="fruit" name="fruit" placeholder="Choose a fruit">
             <button type="button" id="caret" aria-label="Choose a fruit">+</button>
             ${fruitOptionsWithApple}
-          </use-select-panel>
+          </use-select-panel-input>
         </form>
       `);
       const form = document.querySelector("form") as HTMLFormElement;
-      const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+      const selectPanel = document.querySelector("use-select-panel-input") as UseSelectPanelInput;
       await selectPanel.updateComplete;
       const before = document.querySelector("#before use-selectedcontent") as HTMLElement;
 
@@ -570,9 +608,9 @@ describe("use-select-panel", () => {
     it("follows a change to for", async () => {
       render(html`
         <use-selectedcontent id="display" for="other"></use-selectedcontent>
-        <use-select-panel id="fruit">${fruitOptionsWithApple}</use-select-panel>
+        <use-select-panel-input id="fruit">${fruitOptionsWithApple}</use-select-panel-input>
       `);
-      const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+      const selectPanel = document.querySelector("use-select-panel-input") as UseSelectPanelInput;
       await selectPanel.updateComplete;
       const display = document.getElementById("display") as HTMLElement;
 
@@ -588,9 +626,9 @@ describe("use-select-panel", () => {
     it("closes from a second click on a --toggle button", async () => {
       render(html`
         <button type="button" id="toggle" commandfor="fruit" command="--toggle">Toggle</button>
-        <use-select-panel id="fruit" name="fruit">${fruitOptions}</use-select-panel>
+        <use-select-panel-input id="fruit" name="fruit">${fruitOptions}</use-select-panel-input>
       `);
-      const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+      const selectPanel = document.querySelector("use-select-panel-input") as UseSelectPanelInput;
       await selectPanel.updateComplete;
       const toggle = document.querySelector("#toggle") as HTMLButtonElement;
 
@@ -603,9 +641,9 @@ describe("use-select-panel", () => {
     it("shows below the invoking button, hides, and returns focus to it", async () => {
       render(html`
         <button type="button" id="show" commandfor="fruit" command="--show">Show</button>
-        <use-select-panel id="fruit" name="fruit">${fruitOptions}</use-select-panel>
+        <use-select-panel-input id="fruit" name="fruit">${fruitOptions}</use-select-panel-input>
       `);
-      const selectPanel = document.querySelector("use-select-panel") as UseSelectPanel;
+      const selectPanel = document.querySelector("use-select-panel-input") as UseSelectPanelInput;
       await selectPanel.updateComplete;
       const show = document.querySelector("#show") as HTMLButtonElement;
       const { panel, search } = parts(selectPanel);
