@@ -1,6 +1,6 @@
-# Using use-wc
+# use-wc
 
-A library of accessible web components built with Lit.dev. These components extend native HTML where it falls short, providing keyboard navigation, accessibility, and internationalization out of the box.
+> A library of accessible web components built with Lit.dev. These components extend native HTML where it falls short, providing keyboard navigation, accessibility, and internationalization out of the box.
 
 ## Basic Usage
 
