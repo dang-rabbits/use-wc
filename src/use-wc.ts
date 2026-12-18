@@ -31,4 +31,5 @@ export * from "./elements/use-pattern/use-pattern";
 export * from "./elements/use-control-set/use-control-set";
 export * from "./elements/use-selectedcontent/use-selectedcontent";
 export * from "./elements/use-select-panel-input/use-select-panel-input";
+export * from "./elements/use-search-panel/use-search-panel";
 export { UsePickEvent } from "./utils/use-pick-event";
