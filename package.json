@@ -46,6 +46,7 @@
   },
   "dependencies": {
     "duration-fns": "^3.0.2",
+    "focus-trap": "^8.2.6",
     "lit": "^3.3.3",
     "tabbable": "^6.5.0"
   },
