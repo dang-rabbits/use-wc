@@ -176,50 +176,64 @@ export const FormMultipleValues: Story = {
   },
 };
 
-/**
- * Both indicators are independent slots: `selected-indicator` replaces the checkmark, and
- * `deselected-indicator` replaces the (empty) placeholder shown otherwise — filling in the
- * latter is how a consumer renders an empty checkbox instead of just reserved blank space.
- * Either can be left unset to keep the built-in default for that state.
- */
 const fruits = ["Apple", "Apricot", "Banana", "Blueberry", "Cherry", "Grape", "Mango", "Peach"];
+
+const statusTimers = new WeakMap<Element, number>();
 
 function filterOptions(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
   const query = input.value.trim().toLowerCase();
   const listbox = document.getElementById(input.getAttribute("aria-controls") ?? "");
   const status = listbox?.nextElementSibling;
-  let matches = 0;
+  let results = 0;
 
-  for (const option of listbox?.querySelectorAll("use-option") ?? []) {
-    option.hidden = !option.textContent?.toLowerCase().includes(query);
-    matches += option.hidden ? 0 : 1;
+  for (const option of listbox?.querySelectorAll<UseOption>("use-option") ?? []) {
+    const matches = option.textContent?.toLowerCase().includes(query) ?? false;
+    option.hidden = !matches && !option.selected;
+    results += matches ? 1 : 0;
   }
 
-  if (status) {
-    status.textContent = query ? `${matches} ${matches === 1 ? "result" : "results"}` : "";
+  if (!status) {
+    return;
   }
+
+  window.clearTimeout(statusTimers.get(status));
+  statusTimers.set(
+    status,
+    window.setTimeout(() => {
+      if (!query) {
+        status.textContent = "";
+      } else if (results === 0) {
+        status.textContent = "No results";
+      } else {
+        status.textContent = `${results} ${results === 1 ? "result" : "results"}`;
+      }
+    }, 500),
+  );
 }
 
 /**
  * A search field above the listbox that hides the options that don't match, by setting `hidden`
- * on them in its `input` handler; arrow keys skip hidden options. The search field and the
- * listbox are separate tab stops, so keyboard users type, press Tab, then arrow through the
- * matches. The search field names the listbox it filters with `aria-controls`, and a
- * `role="status"` region announces how many options match, since the list changing isn't
- * announced on its own (WCAG 4.1.3 Status Messages). For filtering with focus staying in the
- * search field the whole time, use `use-datalist`.
+ * on them in its `input` handler; arrow keys skip hidden options. Selected options stay visible
+ * whatever the search, so a pick is never posted out of sight and can always be reviewed or
+ * removed. Both controls have visible labels. The search field and the listbox are separate tab
+ * stops, so keyboard users type, press Tab, then arrow through the matches. The search field
+ * names the listbox it filters with `aria-controls`, and a `role="status"` region announces how
+ * many options match, once typing pauses, since the list changing isn't announced on its own
+ * (WCAG 4.1.3 Status Messages). For filtering with focus staying in the search field the whole
+ * time, use `use-datalist`.
  */
 export const Filtered: Story = {
   render: (_args, context) => html`
+    <label for="${context.id}-filter">Filter fruits</label>
     <input
+      id="${context.id}-filter"
       type="search"
-      aria-label="Filter fruits"
       aria-controls="${context.id}-fruits"
-      placeholder="Filter"
       @input=${filterOptions}
     />
-    <use-listbox-input id="${context.id}-fruits" name="fruits" multiple aria-label="Fruits">
+    <label for="${context.id}-fruits">Fruits</label>
+    <use-listbox-input id="${context.id}-fruits" name="fruits" multiple>
       ${fruits.map((fruit) => html`<use-option value=${fruit.toLowerCase()}>${fruit}</use-option>`)}
     </use-listbox-input>
     <p role="status"></p>
@@ -255,6 +269,12 @@ export const SelectWithControlMultiple: Story = {
   `,
 };
 
+/**
+ * Both indicators are independent slots: `selected-indicator` replaces the checkmark, and
+ * `deselected-indicator` replaces the (empty) placeholder shown otherwise — filling in the
+ * latter is how a consumer renders an empty checkbox instead of just reserved blank space.
+ * Either can be left unset to keep the built-in default for that state.
+ */
 export const CustomIndicatorSlots: Story = {
   render: () => html`
     <use-listbox-input>
