@@ -1,6 +1,6 @@
 import { css, html } from "lit";
 import type { PropertyValues } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
 import { ListboxController } from "../../controllers/listbox-controller";
 import { PanelController } from "../../controllers/panel-controller";
@@ -188,23 +188,27 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   @property({ type: String, reflect: true })
   anchoralign = "end start";
 
-  @state()
-  private open = false;
+  #open = false;
 
-  @query('[part="panel"]', true)
-  private panel!: HTMLDivElement;
+  get #panel(): HTMLDivElement {
+    return this.renderRoot?.querySelector('[part="panel"]') as HTMLDivElement;
+  }
 
-  @query('[part="search"]', true)
-  private search!: HTMLInputElement;
+  get #search(): HTMLInputElement {
+    return this.renderRoot?.querySelector('[part="search"]') as HTMLInputElement;
+  }
 
-  @query('[part="listbox"]', true)
-  private listbox!: HTMLDivElement;
+  get #listbox(): HTMLDivElement {
+    return this.renderRoot?.querySelector('[part="listbox"]') as HTMLDivElement;
+  }
 
-  @query('[part="trigger"]', true)
-  private defaultTrigger!: HTMLButtonElement;
+  get #defaultTrigger(): HTMLButtonElement {
+    return this.renderRoot?.querySelector('[part="trigger"]') as HTMLButtonElement;
+  }
 
-  @query('[part="selectedcontent"]', true)
-  private selectedContentFallback!: HTMLElement;
+  get #selectedContentFallback(): HTMLElement | null {
+    return this.renderRoot?.querySelector<HTMLElement>('[part="selectedcontent"]') ?? null;
+  }
 
   #internals: ElementInternals;
   #values: string[] = [];
@@ -246,12 +250,12 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
 
   /** The text in the search box. */
   get query(): string {
-    return this.search?.value ?? "";
+    return this.#search?.value ?? "";
   }
 
   set query(text: string) {
-    if (this.search) {
-      this.search.value = text;
+    if (this.#search) {
+      this.#search.value = text;
     }
   }
 
@@ -283,7 +287,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
 
   /** The button that opens the panel: the first `<button>` inside it, or the default trigger. */
   get trigger(): HTMLElement | null {
-    return this.#panelController?.trigger ?? this.defaultTrigger ?? null;
+    return this.#panelController?.trigger ?? this.#defaultTrigger ?? null;
   }
 
   get form() {
@@ -360,7 +364,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
     return (
       this.querySelector<HTMLElement>(':scope > [slot="selectedcontent"]') ??
       this.querySelector<HTMLElement>(OWN_SELECTED_CONTENT_SELECTOR) ??
-      this.selectedContentFallback ??
+      this.#selectedContentFallback ??
       null
     );
   }
@@ -403,18 +407,18 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
 
   firstUpdated() {
     this.#listboxController = new ListboxController(this, {
-      listbox: this.listbox,
-      focusOwner: this.search,
+      listbox: this.#listbox,
+      focusOwner: this.#search,
       getOptions: () => this.options,
       onPick: (option, click) => this.#pick(option as UseOption, click),
     });
     this.#panelController = new PanelController(this, {
       internals: this.#internals,
       anchorPrefix: "--usewc-select-panel-input",
-      panel: this.panel,
-      search: this.search,
-      listbox: this.listbox,
-      defaultTrigger: this.defaultTrigger,
+      panel: this.#panel,
+      search: this.#search,
+      listbox: this.#listbox,
+      defaultTrigger: this.#defaultTrigger,
       isDisabled: () => this.#isDisabled,
       onSearch: () => this.#dispatchSearch(),
       onSearchEnter: (event) => this.#pickActiveOption(event),
@@ -635,18 +639,18 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   #syncLabels() {
     const labels = Array.from(this.#internals.labels ?? []) as HTMLElement[];
 
-    if (this.panel) {
-      this.panel.ariaLabelledByElements = labels.length > 0 ? labels : null;
+    if (this.#panel) {
+      this.#panel.ariaLabelledByElements = labels.length > 0 ? labels : null;
     }
 
-    if (this.listbox) {
-      this.listbox.ariaLabelledByElements = labels.length > 0 ? labels : null;
+    if (this.#listbox) {
+      this.#listbox.ariaLabelledByElements = labels.length > 0 ? labels : null;
     }
 
-    if (this.defaultTrigger) {
+    if (this.#defaultTrigger) {
       const selectedContent = this.#selectedContent;
       const names = selectedContent ? [...labels, selectedContent] : labels;
-      this.defaultTrigger.ariaLabelledByElements = labels.length > 0 ? names : null;
+      this.#defaultTrigger.ariaLabelledByElements = labels.length > 0 ? names : null;
     }
   }
 
@@ -691,8 +695,8 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
       this.#dispatchValueEvents();
       this.activeOption = option;
 
-      if (this.shadowRoot?.activeElement === this.search) {
-        this.search.select();
+      if (this.shadowRoot?.activeElement === this.#search) {
+        this.#search.select();
       }
 
       followOptionLink(option, pick, trigger);
@@ -709,7 +713,10 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   }
 
   #handleOpenChange(open: boolean) {
-    this.open = open;
+    if (this.#open !== open) {
+      this.#open = open;
+      this.requestUpdate();
+    }
 
     if (!open) {
       this.activeOption = null;
@@ -839,7 +846,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
           part="trigger"
           aria-haspopup="dialog"
           aria-controls="panel"
-          aria-expanded=${String(this.open)}
+          aria-expanded=${String(this.#open)}
           ?disabled=${this.#isDisabled}
         >
           <slot name="selectedcontent"><span part="selectedcontent"></span></slot>

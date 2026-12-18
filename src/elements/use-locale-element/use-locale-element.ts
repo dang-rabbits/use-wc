@@ -16,9 +16,9 @@ export class UseLocaleElement extends LitElement {
     return [...super.observedAttributes, "lang"];
   }
 
-  private _unsubscribeLocale: (() => void) | undefined;
+  #unsubscribeLocale: (() => void) | undefined;
 
-  private _handleStringsChange = () => {
+  #handleStringsChange = () => {
     this.requestUpdate("strings", undefined, ALWAYS_CHANGED);
   };
 
@@ -44,19 +44,19 @@ export class UseLocaleElement extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
-    this._unsubscribeLocale = subscribeToLocaleChanges(() => {
+    this.#unsubscribeLocale = subscribeToLocaleChanges(() => {
       if (!this.lang) {
         this.requestUpdate("locale", undefined, ALWAYS_CHANGED);
       }
     });
-    document.addEventListener(STRINGS_CHANGE_EVENT, this._handleStringsChange);
+    document.addEventListener(STRINGS_CHANGE_EVENT, this.#handleStringsChange);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    this._unsubscribeLocale?.();
-    this._unsubscribeLocale = undefined;
-    document.removeEventListener(STRINGS_CHANGE_EVENT, this._handleStringsChange);
+    this.#unsubscribeLocale?.();
+    this.#unsubscribeLocale = undefined;
+    document.removeEventListener(STRINGS_CHANGE_EVENT, this.#handleStringsChange);
   }
 }
 

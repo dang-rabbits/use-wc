@@ -115,6 +115,7 @@ For GitHub Actions, consider using [`voidzero-dev/setup-vp`](https://github.com/
 
 - do not add inline comments
 - Code should be easily readable by humans, use full names instead of shorthand or abbreviations for variables. Things like "buttons" instead of "btns" or "value" instead of "v"
+- use ECMAScript `#private` members, not TypeScript `private`; use `protected` only for members that subclasses or mixins override or call. Lit decorators like `@query` and `@state` can't decorate `#` members, so query shadow parts with a `get #name()` that reads `this.renderRoot`, and call `this.requestUpdate()` after changing `#` state the template reads
 
 ## Storybook
 
