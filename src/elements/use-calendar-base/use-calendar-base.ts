@@ -1,5 +1,5 @@
 import { html, css, TemplateResult, CSSResultGroup } from "lit";
-import { property, query } from "lit/decorators.js";
+import { property } from "lit/decorators.js";
 import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
 import { getDayNames, getLocaleFirstDay, getMonthNames } from "../../utils/date-time-aria-labels";
 import { map } from "lit/directives/map.js";
@@ -99,8 +99,9 @@ export class UseCalendarBase extends InlineDirectionElement(
   #stringValue = "";
   #firstRender = false;
 
-  @query('[part="grid-body"]')
-  private gridBody!: HTMLDivElement;
+  get #gridBody(): HTMLDivElement {
+    return this.renderRoot?.querySelector('[part="grid-body"]') as HTMLDivElement;
+  }
 
   /** 1970-9999 */
   @property({ type: Number, attribute: true, reflect: true })
@@ -137,8 +138,7 @@ export class UseCalendarBase extends InlineDirectionElement(
   @property({ type: String, attribute: true })
   name?: string = "";
 
-  @property({ type: Array, attribute: false })
-  private selected: string[] = [];
+  #selected: string[] = [];
 
   @property({ type: String, attribute: true })
   min?: string;
@@ -232,15 +232,8 @@ export class UseCalendarBase extends InlineDirectionElement(
   }
 
   protected setSelectedDates(dates: string[]): void {
-    this.selected = dates;
-  }
-
-  protected get activeDate(): Date {
-    return this.#activeDate;
-  }
-
-  protected get activeDateString(): string {
-    return this.#activeDateString;
+    this.#selected = dates;
+    this.requestUpdate();
   }
 
   protected dateDisabled(date: string): boolean | "" | undefined {
@@ -249,10 +242,6 @@ export class UseCalendarBase extends InlineDirectionElement(
 
   protected formatDate(year: number, month: number, day: number): string {
     return this.#formatDate(year, month, day);
-  }
-
-  protected parseDate(date: string): Date | null {
-    return this.#parseDate(date);
   }
 
   protected getTargetCell(target: HTMLElement): HTMLElement | null {
@@ -382,7 +371,7 @@ export class UseCalendarBase extends InlineDirectionElement(
     this.#tabbableAttributes.releaseAll();
 
     tabbable(this)
-      .concat(tabbable(this.gridBody))
+      .concat(tabbable(this.#gridBody))
       .forEach((el) => {
         if (this.contains(el)) {
           this.#tabbableAttributes.set(el, { tabindex: "-1" });
@@ -438,7 +427,7 @@ export class UseCalendarBase extends InlineDirectionElement(
       return;
     }
 
-    if (this.contains(relatedTarget) || this.gridBody.contains(relatedTarget)) {
+    if (this.contains(relatedTarget) || this.#gridBody.contains(relatedTarget)) {
       focusableElements
         .filter((element) => this.contains(element))
         .forEach((element) => {
@@ -485,7 +474,7 @@ export class UseCalendarBase extends InlineDirectionElement(
         part=${[
           "day",
           empty ? "day-empty" : "",
-          this.selected.includes(date) ? "day-selected" : "",
+          this.#selected.includes(date) ? "day-selected" : "",
           this.#todayDate === date ? "day-today" : "",
           disabled ? "day-disabled" : "",
           this.hoverWeekDates.includes(date) ? "day-week-hover" : "",
@@ -493,7 +482,7 @@ export class UseCalendarBase extends InlineDirectionElement(
           .join(" ")
           .trim()}
         aria-disabled=${disabled ? "true" : "false"}
-        aria-selected=${this.selected.includes(date) ? "true" : "false"}
+        aria-selected=${this.#selected.includes(date) ? "true" : "false"}
         role="gridcell"
         data-usewc-date=${date}
         tabindex=${this.navigationEnabled ? this.#dayTabIndex(date) : undefined}
@@ -570,7 +559,7 @@ export class UseCalendarBase extends InlineDirectionElement(
   }
 
   focus() {
-    this.gridBody.focus();
+    this.#gridBody.focus();
   }
 
   get #activeDateString() {
@@ -635,7 +624,7 @@ export class UseCalendarBase extends InlineDirectionElement(
     this.#setFocusWithin(true);
     this.#removeTabbablesExcept(this.#getTargetCellDate(target ?? undefined));
 
-    if (event.target === this.gridBody) {
+    if (event.target === this.#gridBody) {
       this.#focusOnDate(this.year, this.month, this.#activeDate.getDate());
       this.onActiveDateChanged(this.#activeDateString);
       return;

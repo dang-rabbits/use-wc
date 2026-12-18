@@ -1,6 +1,6 @@
 import { css, html } from "lit";
 import type { PropertyValues } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
 import { ListboxController } from "../../controllers/listbox-controller";
 import { PanelController } from "../../controllers/panel-controller";
@@ -110,20 +110,23 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
   @property({ type: String, reflect: true })
   anchoralign = "end start";
 
-  @state()
-  private open = false;
+  #open = false;
 
-  @query('[part="panel"]', true)
-  private panel!: HTMLDivElement;
+  get #panel(): HTMLDivElement {
+    return this.renderRoot?.querySelector('[part="panel"]') as HTMLDivElement;
+  }
 
-  @query('[part="search"]', true)
-  private search!: HTMLInputElement;
+  get #search(): HTMLInputElement {
+    return this.renderRoot?.querySelector('[part="search"]') as HTMLInputElement;
+  }
 
-  @query('[part="listbox"]', true)
-  private listbox!: HTMLDivElement;
+  get #listbox(): HTMLDivElement {
+    return this.renderRoot?.querySelector('[part="listbox"]') as HTMLDivElement;
+  }
 
-  @query('[part="trigger"]', true)
-  private defaultTrigger!: HTMLButtonElement;
+  get #defaultTrigger(): HTMLButtonElement {
+    return this.renderRoot?.querySelector('[part="trigger"]') as HTMLButtonElement;
+  }
 
   #internals: ElementInternals;
   #initialized = false;
@@ -139,12 +142,12 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
 
   /** The text in the search box. */
   get query(): string {
-    return this.search?.value ?? "";
+    return this.#search?.value ?? "";
   }
 
   set query(text: string) {
-    if (this.search) {
-      this.search.value = text;
+    if (this.#search) {
+      this.#search.value = text;
     }
   }
 
@@ -176,7 +179,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
 
   /** The button that opens the panel: the first `<button>` inside it, or the default trigger. */
   get trigger(): HTMLElement | null {
-    return this.#panelController?.trigger ?? this.defaultTrigger ?? null;
+    return this.#panelController?.trigger ?? this.#defaultTrigger ?? null;
   }
 
   /** Focuses the trigger, including a `<button>` that replaced the default one. */
@@ -218,18 +221,18 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
 
   firstUpdated() {
     this.#listboxController = new ListboxController(this, {
-      listbox: this.listbox,
-      focusOwner: this.search,
+      listbox: this.#listbox,
+      focusOwner: this.#search,
       getOptions: () => this.options,
       onPick: (option, click) => this.#pick(option as UseOption, click),
     });
     this.#panelController = new PanelController(this, {
       internals: this.#internals,
       anchorPrefix: "--usewc-search-panel",
-      panel: this.panel,
-      search: this.search,
-      listbox: this.listbox,
-      defaultTrigger: this.defaultTrigger,
+      panel: this.#panel,
+      search: this.#search,
+      listbox: this.#listbox,
+      defaultTrigger: this.#defaultTrigger,
       isDisabled: () => this.disabled,
       onSearch: () => this.#dispatchSearch(),
       onSearchEnter: (event) => this.#pickActiveOption(event),
@@ -253,13 +256,13 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
   }
 
   #syncNames() {
-    if (!this.panel || !this.listbox) {
+    if (!this.#panel || !this.#listbox) {
       return;
     }
 
     const customTrigger = this.#panelController?.customTrigger ?? null;
 
-    for (const element of [this.panel, this.listbox]) {
+    for (const element of [this.#panel, this.#listbox]) {
       if (this.label) {
         element.ariaLabelledByElements = null;
         element.ariaLabel = this.label;
@@ -299,11 +302,14 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
 
     trigger.preventDefault();
     this.activeOption = option;
-    this.search.select();
+    this.#search.select();
   }
 
   #handleOpenChange(open: boolean) {
-    this.open = open;
+    if (this.#open !== open) {
+      this.#open = open;
+      this.requestUpdate();
+    }
 
     if (!open) {
       this.activeOption = null;
@@ -368,7 +374,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
           part="trigger"
           aria-haspopup="dialog"
           aria-controls="panel"
-          aria-expanded=${String(this.open)}
+          aria-expanded=${String(this.#open)}
           ?disabled=${this.disabled}
         >
           <span>${this.label}</span>
