@@ -3,7 +3,7 @@ import type { PropertyValues } from "lit";
 import { customElement, property, query, queryAssignedElements } from "lit/decorators.js";
 import { UseOption } from "../use-option/use-option";
 import createId from "../../utils/create-id";
-import { ActiveDescendantController } from "../../utils/active-descendant-controller";
+import { ActiveDescendantController } from "../../controllers/active-descendant-controller";
 
 // TODO disabled https://dev.to/stuffbreaker/custom-forms-with-web-components-and-elementinternals-4jaj
 // TODO valid / invalid https://dev.to/stuffbreaker/custom-forms-with-web-components-and-elementinternals-4jaj

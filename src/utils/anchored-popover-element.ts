@@ -1,6 +1,6 @@
 import type { CSSResultGroup, LitElement, PropertyValues } from "lit";
 import { property } from "lit/decorators.js";
-import { AnchorController } from "./anchor-controller";
+import { AnchorController } from "../controllers/anchor-controller";
 import { anchorPositioningStyles } from "./anchor-positioning-styles";
 
 type Constructor<Instance> = new (...args: any[]) => Instance;

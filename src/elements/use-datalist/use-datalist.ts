@@ -2,7 +2,7 @@ import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import createId from "../../utils/create-id";
 import { AnchoredPopoverElement } from "../../utils/anchored-popover-element";
-import { ActiveDescendantController } from "../../utils/active-descendant-controller";
+import { ActiveDescendantController } from "../../controllers/active-descendant-controller";
 import type { UseOption } from "../use-option/use-option";
 
 /**

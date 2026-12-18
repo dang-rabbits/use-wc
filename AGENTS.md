@@ -2,6 +2,7 @@
 
 - TypeScript is used for development
 - vanilla JavaScript is preferred but Lit.dev web components can be used to reuse common patterns like decorators
+- Lit reactive controllers live in `src/controllers`, one `<name>-controller.ts` per controller
 - unit tests live in a component's folder with a .test.ts extension and use Playwright for itneractions
 
 ## Vite+ Tooling
