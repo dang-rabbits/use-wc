@@ -36,7 +36,10 @@ attributes configure it, on independent axes:
     `use-gridcell[data-usewc-selection-cell]` (`use-gridrow.reconcileSelectorCell`) with a native
     control inside — an `<input type="checkbox">` when `selectmode="multiple"` or
     `<input type="radio">` when `selectmode="single"`, kept in sync with `row.selected`
-    (`use-gridrow.#syncSelectorCell`). The cell is `mode="action"`, so the grid's roving navigation
+    (`use-gridrow.#syncSelectorCell`). The row keeps references to the cell and control it made and
+    checks them whenever it looks again (its renders, the grid's re-initialization and its
+    `slotchange`), building a new cell when a morph or re-render removed or reused the old one. The
+    cell is `mode="action"`, so the grid's roving navigation
     lands on the cell and the cell forwards focus to the control; the control itself stays out of
     the tab sequence. For `multiple`, the header row's cell holds a matching "select all" checkbox
     that reflects an indeterminate state when only some selectable rows are selected (the grid
@@ -59,6 +62,9 @@ arrow navigation like any other cell.
 The `value` property is a custom getter that scans the nested `use-gridrow`s for a `selected` state.
 When `selectwith` does not include `control`, a default checkmark indicator (as in `use-listbox` and
 `use-tree`) marks the selected row; with a `control` column the checkbox/radio is the indicator.
+Each body row renders that indicator in its own shadow root: its default
+`part(selected-indicator-default)` / `part(deselected-indicator-default)` spans, or a copy of the
+element the author slotted into the grid's `selected-indicator` / `deselected-indicator` slot.
 
 ## States
 
