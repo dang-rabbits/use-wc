@@ -4,6 +4,7 @@ import { render } from "vitest-browser-lit";
 import { html } from "lit";
 import "./use-date-picker";
 import { UseDatePicker } from "./use-date-picker";
+import { morph, removeAttributes, settle } from "../../utils/morph-test-helpers";
 
 describe("use-date-picker", () => {
   function getPicker() {
@@ -526,6 +527,92 @@ describe("use-date-picker", () => {
 
       expect(calls).toContainEqual({ day: 14, localizedDay: "١٤", date: "2026-03-14" });
       expect(getCell(picker, "2026-03-14").textContent!.trim()).toBe("[١٤]");
+    });
+  });
+
+  describe("morphing", () => {
+    async function renderWithControls() {
+      render(html`
+        <button type="button" id="calendar-before">before</button>
+        <use-date-picker year="2025" month="4">
+          <use-calendarday date="2025-04-16">
+            <button type="button" id="calendar-first">First</button>
+            <button type="button" id="calendar-second">Second</button>
+          </use-calendarday>
+        </use-date-picker>
+        <button type="button" id="calendar-after">after</button>
+      `);
+      const picker = getPicker();
+      await picker.updateComplete;
+      await settle();
+      const [before, first, second, after] = [
+        "calendar-before",
+        "calendar-first",
+        "calendar-second",
+        "calendar-after",
+      ].map((id) => document.getElementById(id) as HTMLButtonElement);
+      return { picker, before, first, second, after };
+    }
+
+    async function tabSequence(start: HTMLElement, end: HTMLElement) {
+      start.focus();
+      const sequence: Element[] = [];
+      for (let step = 0; step < 10 && document.activeElement !== end; step++) {
+        await userEvent.keyboard("{Tab}");
+        sequence.push(document.activeElement?.shadowRoot?.activeElement ?? document.activeElement!);
+      }
+      return sequence;
+    }
+
+    it("keeps a cell's controls out of the tab order when a morph strips their tabindex", async () => {
+      const { before, first, second, after } = await renderWithControls();
+      const expected = await tabSequence(before, after);
+
+      removeAttributes([first, second], ["tabindex"]);
+      await settle();
+
+      const sequence = await tabSequence(before, after);
+      expect(sequence).toEqual(expected);
+      expect(sequence).not.toContain(first);
+      expect(sequence).not.toContain(second);
+    });
+
+    it("keeps a use-calendarday in its date's cell after a morph strips its slot", async () => {
+      const markup = `<use-date-picker year="2025" month="4"><use-calendarday date="2025-04-16"><strong>Party</strong></use-calendarday></use-date-picker>`;
+      const container = document.createElement("div");
+      container.innerHTML = markup;
+      document.body.append(container);
+      const picker = container.querySelector("use-date-picker") as UseDatePicker;
+      await picker.updateComplete;
+      const day = picker.querySelector("use-calendarday") as HTMLElement;
+
+      morph(picker, markup);
+      removeAttributes([day], ["slot"]);
+      await settle();
+
+      expect(day.slot).toBe("date-2025-04-16");
+      expect(day.assignedSlot?.closest('[data-usewc-date="2025-04-16"]')).toBe(
+        getCell(picker, "2025-04-16"),
+      );
+      container.remove();
+    });
+
+    it("still opens a cell's controls with arrow keys after a morph", async () => {
+      const { picker, first, second } = await renderWithControls();
+
+      removeAttributes([first, second], ["tabindex"]);
+      await settle();
+
+      picker.focus();
+      await picker.updateComplete;
+      await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowRight}");
+      await picker.updateComplete;
+      expect(picker.shadowRoot!.activeElement).toBe(getCell(picker, "2025-04-16"));
+
+      await userEvent.keyboard("{Tab}");
+      expect(document.activeElement).toBe(first);
+      await userEvent.keyboard("{Tab}");
+      expect(document.activeElement).toBe(second);
     });
   });
 });
