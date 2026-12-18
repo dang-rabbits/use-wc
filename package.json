@@ -28,6 +28,10 @@
       "types": "./dist/formatters.d.mts",
       "default": "./dist/formatters.mjs"
     },
+    "./morph": {
+      "types": "./dist/morph.d.mts",
+      "default": "./dist/morph.mjs"
+    },
     "./tokens.css": "./dist/tokens.css",
     "./design-system.css": "./dist/design-system.css",
     "./package.json": "./package.json"

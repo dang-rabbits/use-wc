@@ -1,9 +1,15 @@
 import { LitElement, css, html } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import createId from "../../utils/create-id";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
+import { IndicatorClones } from "../../utils/indicator-clones";
 
 type HtmlTag = typeof html;
+type TreeIndicatorSlot =
+  | "expanded-indicator"
+  | "collapsed-indicator"
+  | "selected-indicator"
+  | "deselected-indicator";
 type IconOverride = ((html: HtmlTag) => TemplateResult | string) | TemplateResult | string;
 
 /**
@@ -18,8 +24,8 @@ type IconOverride = ((html: HtmlTag) => TemplateResult | string) | TemplateResul
  * Swapping an indicator **per instance** is a slot: put your own element in the
  * `expanded-indicator`, `collapsed-indicator`, `selected-indicator`, or `deselected-indicator`
  * slot and it replaces that indicator's `part(*-default)` entirely for that item. `use-tree`
- * also offers a shortcut for this: slot an icon into `use-tree` itself and it's cloned into every
- * item's matching slot — see `use-tree`'s own docs.
+ * also offers a shortcut for this: slot an icon into `use-tree` itself and every item renders a
+ * copy of it in its shadow root — see `use-tree`'s own docs.
  *
  * Swapping an indicator **for every item in the app** doesn't need touching this component's
  * `render()` at all — style `::part(*-indicator-default)` from an outside stylesheet, the same
@@ -115,6 +121,8 @@ export class UseTreeitem extends LitElement {
     } else {
       this.#internals.states.delete("selected");
     }
+
+    this.#syncAria();
   }
 
   get selected() {
@@ -128,6 +136,8 @@ export class UseTreeitem extends LitElement {
     } else {
       this.#internals.states.delete("disabled");
     }
+
+    this.#syncAria();
   }
 
   get disabled() {
@@ -141,6 +151,8 @@ export class UseTreeitem extends LitElement {
     } else {
       this.#internals.states.delete("expanded");
     }
+
+    this.#syncAria();
   }
 
   get expanded() {
@@ -159,10 +171,12 @@ export class UseTreeitem extends LitElement {
   }
 
   #internals: ElementInternals;
+  #attributes = new LightDomAttributesController(this);
 
   constructor() {
     super();
     this.#internals = this.attachInternals();
+    this.#internals.role = "treeitem";
 
     /**
      * Boolean attributes are reflected as true if they are present on the
@@ -186,12 +200,8 @@ export class UseTreeitem extends LitElement {
   connectedCallback() {
     super.connectedCallback();
 
-    if (!this.id) {
-      this.id = createId();
-    }
-
     if (this.parentElement instanceof UseTreeitem) {
-      this.slot = "tree-items";
+      this.#attributes.set(this, { slot: "tree-items" });
     }
   }
 
@@ -207,17 +217,19 @@ export class UseTreeitem extends LitElement {
     this.expanded = !this.expanded;
   }
 
-  firstUpdated() {
-    this.role = "treeitem";
+  updated() {
+    this.#syncAria();
   }
 
-  updated() {
-    const hasChildren = !!this.querySelector("use-treeitem");
-    if (hasChildren) {
-      this.setAttribute("aria-expanded", this.expanded ? "true" : "false");
-    } else {
-      this.removeAttribute("aria-expanded");
+  #syncAria() {
+    if (!this.#internals) {
+      return;
     }
+
+    const hasChildren = !!this.querySelector("use-treeitem");
+    this.#internals.ariaExpanded = hasChildren ? String(this.expanded) : null;
+    this.#internals.ariaSelected = String(this.selected);
+    this.#internals.ariaDisabled = this.disabled ? "true" : null;
   }
 
   #iconContent(customIcon: IconOverride | undefined, fallback: TemplateResult | string) {
@@ -232,30 +244,48 @@ export class UseTreeitem extends LitElement {
     return fallback;
   }
 
+  #indicatorClones = new IndicatorClones();
+
+  #treeIndicator(slotName: TreeIndicatorSlot) {
+    return this.#indicatorClones.for(this.closest("use-tree")?.indicatorSource(slotName));
+  }
+
   render() {
     return html`
       <div part="content">
         <div part="toggle-indicator" aria-hidden="true" @click=${this.toggle}>
           <slot name="expanded-indicator" part="expanded-indicator">
-            <span part="expanded-indicator-default"
-              >${this.#iconContent(UseTreeitem.expandedIcon, "-")}</span
-            >
+            ${
+              this.#treeIndicator("expanded-indicator") ??
+              html`<span part="expanded-indicator-default"
+                >${this.#iconContent(UseTreeitem.expandedIcon, "-")}</span
+              >`
+            }
           </slot>
           <slot name="collapsed-indicator" part="collapsed-indicator">
-            <span part="collapsed-indicator-default"
-              >${this.#iconContent(UseTreeitem.collapsedIcon, "+")}</span
-            >
+            ${
+              this.#treeIndicator("collapsed-indicator") ??
+              html`<span part="collapsed-indicator-default"
+                >${this.#iconContent(UseTreeitem.collapsedIcon, "+")}</span
+              >`
+            }
           </slot>
         </div>
         <slot name="selected-indicator" part="selected-indicator" aria-hidden="true">
-          <span part="selected-indicator-default"
-            >${this.#iconContent(UseTreeitem.selectedIcon, "✔")}</span
-          >
+          ${
+            this.#treeIndicator("selected-indicator") ??
+            html`<span part="selected-indicator-default"
+              >${this.#iconContent(UseTreeitem.selectedIcon, "✔")}</span
+            >`
+          }
         </slot>
         <slot name="deselected-indicator" part="deselected-indicator" aria-hidden="true">
-          <span part="deselected-indicator-default"
-            >${this.#iconContent(UseTreeitem.deselectedIcon, " ")}</span
-          >
+          ${
+            this.#treeIndicator("deselected-indicator") ??
+            html`<span part="deselected-indicator-default"
+              >${this.#iconContent(UseTreeitem.deselectedIcon, " ")}</span
+            >`
+          }
         </slot>
         <slot></slot>
       </div>

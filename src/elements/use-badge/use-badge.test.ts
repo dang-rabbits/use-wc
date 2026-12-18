@@ -4,6 +4,8 @@ import { html } from "lit";
 
 import "./use-badge";
 import { UseBadge } from "./use-badge";
+import { morph, settle } from "../../utils/morph-test-helpers";
+import { idiomorphCallbacks } from "../../morph/morph";
 // Positioning and appearance ship built into use-badge's own styles, with sensible
 // fallbacks, so these aren't required for the component to work — loaded here anyway to
 // confirm the design system's tokens don't conflict with the component's own styles.
@@ -19,28 +21,29 @@ function positionAnchorOf(element: HTMLElement) {
 }
 
 describe("use-badge", () => {
-  it("can be created from script, getting an id once connected", async () => {
+  it("can be created from script without writing attributes", async () => {
     const badge = document.createElement("use-badge");
 
     expect(badge).toBeInstanceOf(UseBadge);
-    expect(badge.hasAttribute("id")).toBe(false);
 
     document.body.append(badge);
     await badge.updateComplete;
 
-    expect(badge.id).not.toBe("");
+    expect(badge.getAttributeNames()).toEqual([]);
     badge.remove();
   });
 
-  it("describes an anchor it's given from script before connecting", async () => {
+  it("describes an anchor it's given from script", async () => {
     render(html`<button id="script-anchor">Inbox</button>`);
     const anchor = document.getElementById("script-anchor") as HTMLButtonElement;
     const badge = document.createElement("use-badge");
+    anchor.after(badge);
+    await badge.updateComplete;
 
     badge.anchorElement = anchor;
 
-    expect(badge.id).not.toBe("");
-    expect(anchor.getAttribute("aria-describedby")).toBe(badge.id);
+    expect(badge.id).toBe("");
+    expect(anchor.ariaDescribedByElements).toEqual([badge]);
   });
 
   describe("anchor wiring", () => {
@@ -226,7 +229,7 @@ describe("use-badge", () => {
   });
 
   describe("aria-describedby wiring", () => {
-    it("appends its own id to the anchor's aria-describedby", async () => {
+    it("adds itself to the anchor's aria-describedby", async () => {
       render(html`
         <button id="anchor-target" type="button">Inbox</button>
         <use-badge anchortarget="anchor-target">3</use-badge>
@@ -235,7 +238,7 @@ describe("use-badge", () => {
       const badge = document.querySelector("use-badge") as UseBadge;
       await badge.updateComplete;
 
-      expect(anchorTarget.getAttribute("aria-describedby")).toBe(badge.id);
+      expect(anchorTarget.ariaDescribedByElements).toEqual([badge]);
     });
 
     it("appends to an existing aria-describedby instead of replacing it", async () => {
@@ -250,12 +253,13 @@ describe("use-badge", () => {
       const badge = document.querySelector("use-badge") as UseBadge;
       await badge.updateComplete;
 
-      const describedByIds = anchorTarget.getAttribute("aria-describedby")?.split(/\s+/);
-      expect(describedByIds).toContain("existing-description");
-      expect(describedByIds).toContain(badge.id);
+      expect(anchorTarget.ariaDescribedByElements).toEqual([
+        document.getElementById("existing-description"),
+        badge,
+      ]);
     });
 
-    it("removes only its own id from aria-describedby on disconnect, preserving others", async () => {
+    it("removes only itself from aria-describedby on disconnect, preserving others", async () => {
       render(html`
         <span id="existing-description">Has attachments</span>
         <button id="anchor-target" type="button" aria-describedby="existing-description">
@@ -287,7 +291,7 @@ describe("use-badge", () => {
       await badge.updateComplete;
 
       expect(firstTarget.hasAttribute("aria-describedby")).toBe(false);
-      expect(secondTarget.getAttribute("aria-describedby")).toBe(badge.id);
+      expect(secondTarget.ariaDescribedByElements).toEqual([badge]);
     });
 
     it("does not set aria-describedby when options is noaria", async () => {
@@ -312,7 +316,7 @@ describe("use-badge", () => {
       const badge = document.querySelector("use-badge") as UseBadge;
       await badge.updateComplete;
 
-      expect(anchorTarget.getAttribute("aria-describedby")).toBe(badge.id);
+      expect(anchorTarget.ariaDescribedByElements).toEqual([badge]);
 
       badge.options = "noaria";
       await badge.updateComplete;
@@ -334,7 +338,7 @@ describe("use-badge", () => {
       badge.options = "";
       await badge.updateComplete;
 
-      expect(anchorTarget.getAttribute("aria-describedby")).toBe(badge.id);
+      expect(anchorTarget.ariaDescribedByElements).toEqual([badge]);
     });
   });
 
@@ -701,6 +705,44 @@ describe("use-badge", () => {
 
       expect(badgeRect.top).toBeCloseTo(anchorRect.top - halfLineHeight, 0);
       expect(badgeRect.right).toBeCloseTo(anchorRect.right + halfLineHeight, 0);
+    });
+  });
+
+  describe("morphing", () => {
+    const markup = `<div>
+      <span id="existing-description">Has attachments</span>
+      <button id="anchor-target" type="button" aria-describedby="existing-description">Inbox</button>
+      <use-badge anchortarget="anchor-target">3</use-badge>
+      <use-badge anchortarget="anchor-target" dot aria-label="Online"></use-badge>
+    </div>`;
+
+    it("keeps every badge in the anchor's descriptions through a morph with the use-wc/morph hook", async () => {
+      const container = document.createElement("div");
+      container.innerHTML = markup;
+      document.body.append(container);
+      const anchor = container.querySelector("button") as HTMLButtonElement;
+      const badges = Array.from(container.querySelectorAll<UseBadge>("use-badge"));
+      await Promise.all(badges.map((badge) => badge.updateComplete));
+
+      expect(badges.every((badge) => badge.id === "")).toBe(true);
+
+      morph(container.firstElementChild as Element, markup, idiomorphCallbacks);
+      await settle();
+
+      expect(Array.from(container.querySelectorAll("use-badge"))).toEqual(badges);
+      expect(anchor.ariaDescribedByElements).toEqual([
+        container.querySelector("#existing-description"),
+        ...badges,
+      ]);
+
+      badges[0].remove();
+      await settle();
+
+      expect(anchor.ariaDescribedByElements).toEqual([
+        container.querySelector("#existing-description"),
+        badges[1],
+      ]);
+      container.remove();
     });
   });
 });

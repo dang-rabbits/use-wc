@@ -3,7 +3,7 @@ import type { PropertyValues } from "lit";
 import { customElement, property, query, queryAssignedElements } from "lit/decorators.js";
 import { UseOption } from "../use-option/use-option";
 import createId from "../../utils/create-id";
-import { ActiveDescendantController } from "../../utils/active-descendant-controller";
+import { ActiveDescendantController } from "../../controllers/active-descendant-controller";
 
 // TODO disabled https://dev.to/stuffbreaker/custom-forms-with-web-components-and-elementinternals-4jaj
 // TODO valid / invalid https://dev.to/stuffbreaker/custom-forms-with-web-components-and-elementinternals-4jaj
@@ -14,8 +14,6 @@ import { ActiveDescendantController } from "../../utils/active-descendant-contro
 // TODO groups
 
 const FORM_DATA_KEY = "__value";
-const SELECTION_CONTROL_ATTRIBUTE = "data-usewc-selection-control";
-const SELECTION_INPUT_ATTRIBUTE = "data-usewc-selection-input";
 
 /**
  * A listbox form control of `use-option` elements, single or `multiple` select.
@@ -135,7 +133,6 @@ export class UseListboxInput extends LitElement {
     }
 
     this.#internals.setFormValue(this.value);
-    this.#syncSelectionControls();
 
     this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     this.dispatchEvent(new Event("change", { bubbles: true }));
@@ -242,36 +239,11 @@ export class UseListboxInput extends LitElement {
   }
 
   #syncSelectionControls() {
-    const usesControls = this.selectwith === "control";
-    const type = this.multiple ? "checkbox" : "radio";
+    const selectionControl =
+      this.selectwith === "control" ? (this.multiple ? "checkbox" : "radio") : null;
 
     for (const option of this.options ?? []) {
-      let control = option.querySelector<HTMLInputElement>(
-        `:scope > input[${SELECTION_INPUT_ATTRIBUTE}]`,
-      );
-
-      if (!usesControls) {
-        control?.remove();
-        option.removeAttribute(SELECTION_CONTROL_ATTRIBUTE);
-        continue;
-      }
-
-      if (control && control.type !== type) {
-        control.remove();
-        control = null;
-      }
-
-      if (!control) {
-        control = document.createElement("input");
-        control.type = type;
-        control.inert = true;
-        control.setAttribute(SELECTION_INPUT_ATTRIBUTE, "");
-        option.prepend(control);
-      }
-
-      option.setAttribute(SELECTION_CONTROL_ATTRIBUTE, "");
-      control.checked = option.selected;
-      control.disabled = option.disabled;
+      option.selectionControl = selectionControl;
     }
   }
 

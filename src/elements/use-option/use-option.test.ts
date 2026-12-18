@@ -4,6 +4,8 @@ import { html } from "lit";
 
 import "./use-option";
 import { UseOption } from "./use-option";
+import { accessibilityInfo } from "../../utils/accessibility-test-helpers";
+import { morph, settle, stripAttributes } from "../../utils/morph-test-helpers";
 // Theming (mask-image tokens) lives in the design system's theme layer, not in the component's
 // own styles, so it has to be loaded explicitly here. theme.css consumes custom properties
 // defined in tokens.css, so both are required.
@@ -12,33 +14,46 @@ import "../../styles/theme.css";
 
 describe("use-option", () => {
   it("exposes itself as an option with its selected and disabled states", async () => {
-    render(html`<use-option value="1" disabled>One</use-option>`);
+    render(
+      html`<div role="listbox" aria-label="Numbers">
+        <use-option value="1" disabled>One</use-option>
+      </div>`,
+    );
 
     const option = document.querySelector("use-option") as UseOption;
     await option.updateComplete;
 
-    expect(option.getAttribute("role")).toBe("option");
-    expect(option.getAttribute("aria-selected")).toBe("false");
-    expect(option.getAttribute("aria-disabled")).toBe("true");
+    expect(await accessibilityInfo(option)).toMatchObject({
+      role: "option",
+      properties: { selected: false, disabled: true },
+    });
+    expect(option.hasAttribute("role")).toBe(false);
+    expect(option.hasAttribute("aria-selected")).toBe(false);
 
     option.selected = true;
     option.disabled = false;
 
-    expect(option.getAttribute("aria-selected")).toBe("true");
-    expect(option.hasAttribute("aria-disabled")).toBe(false);
+    const info = await accessibilityInfo(option);
+    expect(info.properties.selected).toBe(true);
+    expect(info.properties.disabled).toBeUndefined();
   });
 
-  it("can be created from script, getting an id once connected", async () => {
+  it("can be created from script without writing attributes", async () => {
+    const listbox = document.createElement("div");
+    listbox.setAttribute("role", "listbox");
+    listbox.setAttribute("aria-label", "Numbers");
     const option = document.createElement("use-option");
-
-    expect(option.hasAttribute("id")).toBe(false);
-
-    document.body.append(option);
+    option.textContent = "One";
+    listbox.append(option);
+    document.body.append(listbox);
     await option.updateComplete;
 
-    expect(option.id).not.toBe("");
-    expect(option.getAttribute("role")).toBe("option");
-    option.remove();
+    try {
+      expect(option.getAttributeNames()).toEqual([]);
+      expect((await accessibilityInfo(option)).role).toBe("option");
+    } finally {
+      listbox.remove();
+    }
   });
 
   it("keeps an id the page sets", async () => {
@@ -185,5 +200,29 @@ describe("use-option", () => {
 
     expect(token.trim()).not.toBe("");
     expect(getComputedStyle(icon).maskImage).not.toBe("none");
+  });
+
+  describe("morphing", () => {
+    it("keeps its role and states when a morph strips its attributes", async () => {
+      const markup = `<div role="listbox" aria-label="Numbers"><use-option value="1">One</use-option></div>`;
+      const container = document.createElement("div");
+      container.innerHTML = markup;
+      document.body.append(container);
+
+      const option = container.querySelector("use-option") as UseOption;
+      await option.updateComplete;
+      option.selected = true;
+
+      morph(container.firstElementChild as Element, markup);
+      stripAttributes(option);
+      await settle();
+
+      expect(container.querySelector("use-option")).toBe(option);
+      expect(await accessibilityInfo(option)).toMatchObject({
+        role: "option",
+        properties: { selected: true },
+      });
+      container.remove();
+    });
   });
 });

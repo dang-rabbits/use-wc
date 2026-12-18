@@ -3,6 +3,7 @@ import type { PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
 import strings from "./use-switch-input.strings.json";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
 
 /**
  * An on/off switch form control. Unlike a native checkbox, which submits nothing when it's
@@ -35,8 +36,8 @@ export class UseSwitchInput extends LocalizedElement(UseLocaleElement, strings) 
   #defaultChecked = false;
   #disabledByForm = false;
   #spacePressed = false;
-  #setsOwnTabIndex = false;
-  #savedTabIndex: string | null = null;
+  #attributes = new LightDomAttributesController(this);
+  #authorTabIndex: string | null = null;
 
   @property()
   name?: string;
@@ -114,6 +115,10 @@ export class UseSwitchInput extends LocalizedElement(UseLocaleElement, strings) 
     this.addEventListener("keydown", this.#handleKeyDown);
     this.addEventListener("keyup", this.#handleKeyUp);
     this.addEventListener("focusout", this.#handleFocusOut);
+
+    if (this.hasUpdated) {
+      this.#syncDisabled();
+    }
   }
 
   disconnectedCallback() {
@@ -211,15 +216,15 @@ export class UseSwitchInput extends LocalizedElement(UseLocaleElement, strings) 
     this.#internals.ariaDisabled = String(disabled);
     this.#setState("disabled", disabled);
 
+    if (!this.#attributes.has(this, "tabindex") && this.hasAttribute("tabindex")) {
+      this.#authorTabIndex = this.getAttribute("tabindex");
+    }
+
     if (disabled) {
-      if (this.hasAttribute("tabindex")) {
-        this.#savedTabIndex = this.#setsOwnTabIndex ? null : this.getAttribute("tabindex");
-        this.removeAttribute("tabindex");
-      }
-    } else if (!this.hasAttribute("tabindex")) {
-      this.#setsOwnTabIndex = this.#savedTabIndex === null;
-      this.setAttribute("tabindex", this.#savedTabIndex ?? "0");
-      this.#savedTabIndex = null;
+      this.#attributes.release(this);
+      this.removeAttribute("tabindex");
+    } else {
+      this.#attributes.set(this, { tabindex: this.#authorTabIndex ?? "0" });
     }
   }
 

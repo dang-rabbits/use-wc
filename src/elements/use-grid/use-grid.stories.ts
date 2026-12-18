@@ -43,7 +43,6 @@ export const Default: Story = {
     <use-grid
       ?disabled=${args.disabled}
       .name=${args.name}
-      .role=${args.role}
       .selectmode=${args.selectmode}
       .selectwith=${args.selectwith ?? "row"}
     >

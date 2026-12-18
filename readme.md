@@ -33,3 +33,13 @@ To get intellisense working with your VS Code-based IDE, add the following to yo
   "html.customData": ["node_modules/use-wc/vscode.html-custom-data.json"]
 }
 ```
+
+### Morphing libraries
+
+If your page updates with idiomorph, htmx's idiomorph extension, Turbo 8 morphing, Alpine morph or Livewire, import the matching hook from `use-wc/morph` so morphs leave alone the few attributes use-wc writes onto your markup, such as `slot` and `aria-expanded` on a custom trigger:
+
+```js
+import { idiomorphCallbacks, preserveForTurbo, copyOwnedAttributes } from "use-wc/morph";
+```
+
+The [Morphing guide](https://usewc.com/?path=/docs/morphing--overview) has the setup for each library and a live demo.

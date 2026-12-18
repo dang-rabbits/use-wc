@@ -2,6 +2,7 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { createFocusTrap } from "focus-trap";
 import type { FocusTrap } from "focus-trap";
 import { AnchorController } from "./anchor-controller";
+import { LightDomAttributesController } from "./light-dom-attributes-controller";
 
 export interface PanelOptions {
   /** The host's `ElementInternals`, for the anchored state and the `open` custom state. */
@@ -42,7 +43,9 @@ function typesCharacter(event: KeyboardEvent) {
  *
  * **Trigger.** The first `<button>` child of the host replaces the default trigger; it gets
  * `slot="trigger"`, `aria-haspopup="dialog"` and `aria-expanded`, and is disabled while the host
- * is. A click toggles the panel, ArrowDown or ArrowUp opens it, and typing a character opens it
+ * is. Those attributes are kept by a `LightDomAttributesController`, so they come back when a
+ * morph or re-render strips them, and the button's own are put back when it stops being the
+ * trigger. A click toggles the panel, ArrowDown or ArrowUp opens it, and typing a character opens it
  * with that character in the search box. Call `triggersChanged()` when the host's children change.
  *
  * **Panel.** A popover anchored below whatever opened it. Escape or a click outside closes it, and
@@ -61,6 +64,7 @@ export class PanelController implements ReactiveController {
   #host: ReactiveControllerHost & HTMLElement;
   #options: PanelOptions;
   #anchor: AnchorController;
+  #attributes: LightDomAttributesController;
   #trap: FocusTrap;
   #customTrigger: HTMLElement | null = null;
   #disabledCustomTrigger = false;
@@ -79,6 +83,7 @@ export class PanelController implements ReactiveController {
       options.anchorPrefix,
       options.panel,
     );
+    this.#attributes = new LightDomAttributesController(host);
     this.#trap = createFocusTrap(options.panel, {
       initialFocus: () => options.search,
       fallbackFocus: () => options.panel,
@@ -193,19 +198,19 @@ export class PanelController implements ReactiveController {
   triggersChanged() {
     const trigger = this.#host.querySelector<HTMLElement>(TRIGGER_SELECTOR);
 
-    if (trigger === this.#customTrigger) {
-      return;
+    if (trigger !== this.#customTrigger) {
+      this.#detachCustomTrigger();
+      this.#customTrigger = trigger;
+      trigger?.addEventListener("click", this.#handleTriggerClick);
+      trigger?.addEventListener("keydown", this.#handleTriggerKeyDown);
     }
 
-    this.#detachCustomTrigger();
-    this.#customTrigger = trigger;
-
     if (trigger) {
-      trigger.slot = "trigger";
-      trigger.setAttribute("aria-haspopup", "dialog");
-      trigger.setAttribute("aria-expanded", String(this.#open));
-      trigger.addEventListener("click", this.#handleTriggerClick);
-      trigger.addEventListener("keydown", this.#handleTriggerKeyDown);
+      this.#attributes.set(trigger, {
+        slot: "trigger",
+        "aria-haspopup": "dialog",
+        "aria-expanded": String(this.#open),
+      });
       this.syncDisabled();
     }
   }
@@ -215,11 +220,11 @@ export class PanelController implements ReactiveController {
     const disabled = this.#options.isDisabled();
     const trigger = this.#customTrigger;
 
-    if (trigger && disabled && !trigger.hasAttribute("disabled")) {
-      trigger.setAttribute("disabled", "");
+    if (trigger && disabled && (this.#disabledCustomTrigger || !trigger.hasAttribute("disabled"))) {
+      this.#attributes.set(trigger, { disabled: "" });
       this.#disabledCustomTrigger = true;
     } else if (trigger && !disabled && this.#disabledCustomTrigger) {
-      trigger.removeAttribute("disabled");
+      this.#attributes.set(trigger, { disabled: null });
       this.#disabledCustomTrigger = false;
     }
 
@@ -237,14 +242,8 @@ export class PanelController implements ReactiveController {
 
     trigger.removeEventListener("click", this.#handleTriggerClick);
     trigger.removeEventListener("keydown", this.#handleTriggerKeyDown);
-    trigger.removeAttribute("aria-expanded");
-    trigger.removeAttribute("slot");
-
-    if (this.#disabledCustomTrigger) {
-      trigger.removeAttribute("disabled");
-      this.#disabledCustomTrigger = false;
-    }
-
+    this.#attributes.release(trigger);
+    this.#disabledCustomTrigger = false;
     this.#customTrigger = null;
   }
 
@@ -340,7 +339,10 @@ export class PanelController implements ReactiveController {
     const search = this.#options.search;
     this.#open = open;
     this.#setOpenState(open);
-    this.#customTrigger?.setAttribute("aria-expanded", String(open));
+
+    if (this.#customTrigger) {
+      this.#attributes.set(this.#customTrigger, { "aria-expanded": String(open) });
+    }
 
     if (open) {
       this.#trap.activate();

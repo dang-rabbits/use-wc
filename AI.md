@@ -76,6 +76,22 @@ form.addEventListener("submit", (e) => {
 });
 ```
 
+## Morphing Libraries
+
+Pages updated by a morphing library (idiomorph, htmx's idiomorph extension, Turbo 8, Alpine morph, Livewire) need the matching hook from `use-wc/morph`, or morphs strip the attributes use-wc writes onto author markup, such as `slot` and `aria-expanded` on a custom trigger button:
+
+```javascript
+import { idiomorphCallbacks, preserveForTurbo, copyOwnedAttributes } from "use-wc/morph";
+
+Idiomorph.morph(element, html, { callbacks: idiomorphCallbacks });
+Object.assign(Idiomorph.defaults.callbacks, idiomorphCallbacks); // htmx
+preserveForTurbo(); // Turbo 8
+Alpine.morph(element, html, { updating: (el, toEl) => copyOwnedAttributes(el, toEl) });
+Livewire.hook("morph.updating", ({ el, toEl }) => copyOwnedAttributes(el, toEl));
+```
+
+See the Morphing guide: https://usewc.com/?path=/docs/morphing--overview
+
 ## VS Code Integration
 
 For IntelliSense, add to `.vscode/settings.json`:

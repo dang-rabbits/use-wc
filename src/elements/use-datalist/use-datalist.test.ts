@@ -1,5 +1,5 @@
 import { expect, describe, it } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-lit";
 import { html, nothing } from "lit";
 
@@ -7,6 +7,9 @@ import "./use-datalist";
 import "../use-option/use-option";
 import { UseDatalist } from "./use-datalist";
 import { UseOption } from "../use-option/use-option";
+import { accessibilityInfo } from "../../utils/accessibility-test-helpers";
+import { morph, settle, stripAttributes } from "../../utils/morph-test-helpers";
+import { idiomorphCallbacks } from "../../morph/morph";
 import "../../styles/tokens.css";
 import "../../styles/theme.css";
 
@@ -53,7 +56,7 @@ describe("use-datalist", () => {
 
     expect(input.getAttribute("role")).toBe("combobox");
     expect(input.getAttribute("aria-autocomplete")).toBe("list");
-    expect(input.getAttribute("aria-controls")).toBe(datalist.id);
+    expect(input.ariaControlsElements).toEqual([datalist]);
     expect(input.getAttribute("aria-expanded")).toBe("false");
     expect(input.getAttribute("autocomplete")).toBe("off");
   });
@@ -65,7 +68,7 @@ describe("use-datalist", () => {
     await userEvent.keyboard("{ArrowDown}");
     await waitForOpenState(datalist, true);
 
-    expect(page.getByRole("listbox", { name: "Fruits" }).element()).toBe(datalist);
+    expect(await accessibilityInfo(datalist)).toMatchObject({ role: "listbox", name: "Fruits" });
   });
 
   it("hides options with the hidden attribute despite the theme's display", async () => {
@@ -88,7 +91,7 @@ describe("use-datalist", () => {
 
     expect(document.activeElement).toBe(input);
     expect(input.getAttribute("aria-expanded")).toBe("true");
-    expect(input.getAttribute("aria-activedescendant")).toBe(options[0].id);
+    expect(input.ariaActiveDescendantElement).toBe(options[0]);
     expect(options[0].matches(":state(active)")).toBe(true);
   });
 
@@ -123,7 +126,7 @@ describe("use-datalist", () => {
     await userEvent.hover(options[2]);
 
     expect(datalist.activeOption).toBe(options[2]);
-    expect(input.getAttribute("aria-activedescendant")).toBe(options[2].id);
+    expect(input.ariaActiveDescendantElement).toBe(options[2]);
 
     await userEvent.keyboard("{ArrowUp}");
     expect(datalist.activeOption).toBe(options[0]);
@@ -477,7 +480,7 @@ describe("use-datalist", () => {
     await datalist.updateComplete;
 
     expect(datalist.input).toBe(input);
-    expect(input.getAttribute("aria-controls")).toBe(datalist.id);
+    expect(input.ariaControlsElements).toEqual([datalist]);
   });
 
   it("stays expanded in the page flow without the popover attribute", async () => {
@@ -612,6 +615,64 @@ describe("use-datalist", () => {
 
       expect(picks).toEqual([option]);
       expect(document.activeElement).toBe(input);
+    });
+  });
+
+  describe("morphing", () => {
+    const markup = `<div>
+      <input id="fruit" list="fruit-list" aria-label="Fruit" />
+      <use-datalist id="fruit-list" popover="manual" aria-label="Fruits">
+        <use-option>Apple</use-option>
+        <use-option value="cherry">Cherry</use-option>
+      </use-datalist>
+    </div>`;
+
+    async function renderMorphable() {
+      const container = document.createElement("div");
+      container.innerHTML = markup;
+      document.body.append(container);
+      const input = container.querySelector("input") as HTMLInputElement;
+      const datalist = container.querySelector("use-datalist") as UseDatalist;
+      await datalist.updateComplete;
+      const options = Array.from(datalist.querySelectorAll<UseOption>("use-option"));
+      return { container, input, datalist, options };
+    }
+
+    it("keeps the combobox wiring and active option through a morph with the use-wc/morph hook", async () => {
+      const { container, input, datalist, options } = await renderMorphable();
+      input.focus();
+
+      await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+      await waitForOpenState(datalist, true);
+
+      morph(container.firstElementChild as Element, markup, idiomorphCallbacks);
+      await settle();
+
+      expect(container.querySelector("use-datalist")).toBe(datalist);
+      expect(input.getAttribute("role")).toBe("combobox");
+      expect(input.getAttribute("aria-expanded")).toBe("true");
+      expect(input.ariaControlsElements).toEqual([datalist]);
+      expect(input.ariaActiveDescendantElement).toBe(options[1]);
+      expect(datalist.getAttribute("tabindex")).toBe("-1");
+      expect((await accessibilityInfo(datalist)).role).toBe("listbox");
+
+      await userEvent.keyboard("{Enter}");
+      expect(input.value).toBe("cherry");
+      container.remove();
+    });
+
+    it("keeps working after every attribute it wrote is stripped", async () => {
+      const { container, input, datalist, options } = await renderMorphable();
+      stripAttributes(datalist, ["popover", "aria-label"]);
+      await settle();
+      input.focus();
+
+      await userEvent.keyboard("{ArrowDown}");
+      await waitForOpenState(datalist, true);
+
+      expect(input.ariaActiveDescendantElement).toBe(options[0]);
+      expect(await accessibilityInfo(options[0])).toMatchObject({ role: "option" });
+      container.remove();
     });
   });
 });

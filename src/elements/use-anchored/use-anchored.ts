@@ -1,7 +1,7 @@
 import { LitElement, css, html } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { AnchorController } from "../../utils/anchor-controller";
+import { AnchorController } from "../../controllers/anchor-controller";
 import { anchorPositioningStyles } from "../../utils/anchor-positioning-styles";
 
 /**

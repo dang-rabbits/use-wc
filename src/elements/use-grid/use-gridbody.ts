@@ -1,6 +1,8 @@
 export class UseGridBody extends HTMLElement {
-  connectedCallback() {
-    this.setAttribute("role", "rowgroup");
+  constructor() {
+    super();
+    const internals = this.attachInternals();
+    internals.role = "rowgroup";
   }
 }
 

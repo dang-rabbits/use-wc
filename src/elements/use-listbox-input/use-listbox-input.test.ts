@@ -7,6 +7,7 @@ import "./use-listbox-input";
 import "../use-option/use-option";
 import { UseListboxInput } from "./use-listbox-input";
 import { UseOption } from "../use-option/use-option";
+import { morph, settle } from "../../utils/morph-test-helpers";
 
 async function renderListbox() {
   render(html`
@@ -147,8 +148,9 @@ describe("use-listbox-input", () => {
       const listboxInput = document.querySelector("use-listbox-input") as UseListboxInput;
       await listboxInput.updateComplete;
       const options = Array.from(listboxInput.querySelectorAll<UseOption>("use-option"));
+      await Promise.all(options.map((option) => option.updateComplete));
       const controlOf = (option: UseOption) =>
-        option.querySelector<HTMLInputElement>(":scope > input[data-usewc-selection-input]");
+        option.querySelector<HTMLInputElement>(":scope > input");
       return { form, listboxInput, options, controlOf };
     }
 
@@ -159,7 +161,7 @@ describe("use-listbox-input", () => {
       expect(options.map((option) => controlOf(option)?.checked)).toEqual([false, true, false]);
       expect(controlOf(options[2])?.disabled).toBe(true);
       expect(controlOf(options[0])?.inert).toBe(true);
-      expect(options[0].hasAttribute("data-usewc-selection-control")).toBe(true);
+      expect(options[0].matches(":state(selection-control)")).toBe(true);
     });
 
     it("hides the option's checkmark while it holds a control", async () => {
@@ -200,13 +202,61 @@ describe("use-listbox-input", () => {
 
       listboxInput.multiple = true;
       await listboxInput.updateComplete;
+      await options[0].updateComplete;
       expect(controlOf(options[0])?.type).toBe("checkbox");
       expect(options[0].querySelectorAll("input")).toHaveLength(1);
 
       listboxInput.selectwith = "indicator";
       await listboxInput.updateComplete;
+      await options[0].updateComplete;
       expect(controlOf(options[0])).toBe(null);
-      expect(options[0].hasAttribute("data-usewc-selection-control")).toBe(false);
+      expect(options[0].matches(":state(selection-control)")).toBe(false);
+    });
+  });
+
+  describe("morphing", () => {
+    const markup = `<use-listbox-input name="toppings" multiple selectwith="control" aria-label="Toppings">
+      <use-option value="cheese">Cheese</use-option>
+      <use-option value="olives" selected>Olives</use-option>
+    </use-listbox-input>`;
+
+    async function renderMorphable() {
+      const container = document.createElement("form");
+      container.innerHTML = markup;
+      document.body.append(container);
+      const listboxInput = container.querySelector("use-listbox-input") as UseListboxInput;
+      await listboxInput.updateComplete;
+      const options = Array.from(listboxInput.querySelectorAll<UseOption>("use-option"));
+      await Promise.all(options.map((option) => option.updateComplete));
+      return { container, listboxInput, options };
+    }
+
+    const controlOf = (option: UseOption) =>
+      option.querySelector<HTMLInputElement>(":scope > input");
+
+    it("puts each option's control back after a morph removes it", async () => {
+      const { container, listboxInput, options } = await renderMorphable();
+
+      morph(listboxInput, markup);
+      await settle();
+
+      expect(options.map((option) => controlOf(option)?.type)).toEqual(["checkbox", "checkbox"]);
+      expect(options.map((option) => controlOf(option)?.checked)).toEqual([false, true]);
+      expect(options.map((option) => option.firstChild)).toEqual(options.map(controlOf));
+      expect(options.map((option) => option.querySelectorAll("input").length)).toEqual([1, 1]);
+      container.remove();
+    });
+
+    it("still toggles the options and their controls after a morph", async () => {
+      const { container, listboxInput, options } = await renderMorphable();
+
+      morph(listboxInput, markup);
+      await settle();
+      await userEvent.click(options[0]);
+
+      expect(options.map((option) => controlOf(option)?.checked)).toEqual([true, true]);
+      expect(new FormData(container).getAll("toppings")).toEqual(["cheese", "olives"]);
+      container.remove();
     });
   });
 });

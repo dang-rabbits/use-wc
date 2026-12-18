@@ -1,7 +1,6 @@
 import { LitElement, css, html } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import createId from "../../utils/create-id";
 
 type HtmlTag = typeof html;
 type IconOverride = ((html: HtmlTag) => TemplateResult | string) | TemplateResult | string;
@@ -107,8 +106,10 @@ export class UseOption extends LitElement {
       this.#internals.states.delete("selected");
     }
 
-    if (this.isConnected) {
-      this.setAttribute("aria-selected", String(Boolean(flag)));
+    this.#internals.ariaSelected = String(Boolean(flag));
+
+    if (this.#control) {
+      this.#control.checked = Boolean(flag);
     }
   }
 
@@ -124,9 +125,7 @@ export class UseOption extends LitElement {
       this.#internals.states.delete("disabled");
     }
 
-    if (this.isConnected) {
-      this.#syncDisabledAttribute();
-    }
+    this.#internals.ariaDisabled = flag ? "true" : null;
   }
 
   get disabled() {
@@ -144,11 +143,23 @@ export class UseOption extends LitElement {
     return this.getAttribute("value") ?? this.textContent;
   }
 
+  /**
+   * The native control `use-listbox-input` shows in the option in place of its indicator when
+   * `selectwith="control"`: a `checkbox`, a `radio`, or `null` for none. Set by the listbox. The
+   * option inserts it as an `inert` first child and puts it back on its next update or children
+   * change when a morph or re-render removes it.
+   */
+  @property({ attribute: false })
+  selectionControl: "checkbox" | "radio" | null = null;
+
   #internals: ElementInternals;
+  #control: HTMLInputElement | null = null;
 
   constructor() {
     super();
     this.#internals = this.attachInternals();
+    this.#internals.role = "option";
+    this.#internals.ariaSelected = "false";
 
     /**
      * Boolean attributes are reflected as true if they are present on the
@@ -158,33 +169,12 @@ export class UseOption extends LitElement {
      */
     if (this.hasAttribute("selected")) {
       this.#internals.states.add("selected");
+      this.#internals.ariaSelected = "true";
     }
 
     if (this.hasAttribute("disabled")) {
       this.#internals.states.add("disabled");
-    }
-  }
-
-  connectedCallback() {
-    super.connectedCallback();
-
-    if (!this.id) {
-      this.id = createId();
-    }
-
-    if (!this.hasAttribute("role")) {
-      this.setAttribute("role", "option");
-    }
-
-    this.setAttribute("aria-selected", String(this.selected));
-    this.#syncDisabledAttribute();
-  }
-
-  #syncDisabledAttribute() {
-    if (this.disabled) {
-      this.setAttribute("aria-disabled", "true");
-    } else {
-      this.removeAttribute("aria-disabled");
+      this.#internals.ariaDisabled = "true";
     }
   }
 
@@ -212,6 +202,39 @@ export class UseOption extends LitElement {
     return fallback;
   }
 
+  updated() {
+    this.#syncSelectionControl();
+  }
+
+  #syncSelectionControl() {
+    if (!this.selectionControl) {
+      this.#internals.states.delete("selection-control");
+
+      if (this.#control?.parentNode === this) {
+        this.#control.remove();
+      }
+
+      this.#control = null;
+      return;
+    }
+
+    this.#internals.states.add("selection-control");
+
+    if (!this.#control) {
+      this.#control = document.createElement("input");
+    }
+
+    const control = this.#control;
+    control.type = this.selectionControl;
+    control.inert = true;
+    control.checked = this.selected;
+    control.disabled = this.disabled;
+
+    if (this.firstChild !== control) {
+      this.prepend(control);
+    }
+  }
+
   render() {
     return html`
       <slot part="selected-indicator" name="selected-indicator">
@@ -224,7 +247,7 @@ export class UseOption extends LitElement {
           >${this.#iconContent(UseOption.deselectedIcon, " ")}</span
         >
       </slot>
-      <slot></slot>
+      <slot @slotchange=${this.#syncSelectionControl}></slot>
     `;
   }
 
@@ -274,16 +297,16 @@ export class UseOption extends LitElement {
       opacity: 0.5;
     }
 
-    :host([data-usewc-selection-control]) {
+    :host(:state(selection-control)) {
       gap: 0.5em;
     }
 
-    :host([data-usewc-selection-control])
+    :host(:state(selection-control))
       :is(slot[name="selected-indicator"], slot[name="deselected-indicator"]) {
       display: none;
     }
 
-    ::slotted(input[data-usewc-selection-input]) {
+    :host(:state(selection-control)) ::slotted(input) {
       margin: 0;
     }
   `;

@@ -167,8 +167,9 @@ export const FormMultipleValues: Story = {
 };
 
 /**
- * Slotting an icon into `use-tree` itself, under any of its four indicator slot names, clones it
- * into every item's matching slot — a shortcut over slotting each `use-treeitem` individually. All
+ * Slotting an icon into `use-tree` itself, under any of its four indicator slot names, makes every
+ * item render a copy of it in its shadow root in place of that default indicator — a shortcut over
+ * slotting each `use-treeitem` individually. All
  * four are independent: `expanded-indicator`/`collapsed-indicator` cover the disclosure glyph,
  * `selected-indicator`/`deselected-indicator` the selection glyph — filling in the latter is how
  * a consumer renders an empty checkbox instead of just reserved blank space. Any of the four can

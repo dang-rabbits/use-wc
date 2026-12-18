@@ -2,9 +2,7 @@ import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import createId from "../../utils/create-id";
 import { AnchoredPopoverElement } from "../../utils/anchored-popover-element";
-import { getTabIndex } from "tabbable";
-
-const INITIAL_TABINDEX_ATTR = "data-usewc-menu-tabindex";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
 
 const TABBABLE_SELECTOR = `
   :is(
@@ -49,7 +47,8 @@ const TABBABLE_SELECTOR = `
  * `popover` to make it a popup instead, which opens one of two ways:
  *
  * 1. **Anchored to an invoker**: point one or more `[popovertarget]` invokers at the menu's
- *    `id`, and `use-menu` discovers the invokers, wires up `aria-haspopup`/`aria-expanded`, and
+ *    `id`, and `use-menu` discovers the invokers, wires up `aria-haspopup`, `aria-expanded` and
+ *    `aria-controls` (kept through a morph or re-render that strips them), and
  *    anchors the open menu to whichever invoker actually opened it, using CSS anchor positioning —
  *    a stand-in until `referenceTarget` ships. This is always on, with a single invoker or many,
  *    no `anchortarget` needed:
@@ -115,6 +114,8 @@ export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") 
   #itemLabels: string[] = [];
   #invokers: HTMLElement[] = [];
   #activeInvoker: HTMLElement | null = null;
+  #attributes = new LightDomAttributesController(this);
+  #tabbableAttributes = new LightDomAttributesController(this);
   trigger: HTMLButtonElement | null = null;
 
   @property({ type: Boolean, reflect: true })
@@ -145,16 +146,14 @@ export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") 
 
   connectedCallback() {
     super.connectedCallback();
-
-    if (!this.id) {
-      this.id = this.#id;
-    }
-
+    this.#initializeTabbables();
     this.#discoverInvokers();
     this.updateAnchor();
+    this.addEventListener("beforetoggle", this.#handleBeforeToggle as EventListener);
     this.addEventListener("toggle", this.#handleToggle as EventListener);
     this.addEventListener("keydown", this.#handleMenuKeyDown);
     this.addEventListener("pointermove", this.#handlePointerMove);
+    this.addEventListener("focusin", this.#handleFocusIn);
   }
 
   firstUpdated() {
@@ -167,9 +166,11 @@ export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") 
   }
 
   disconnectedCallback() {
+    this.removeEventListener("beforetoggle", this.#handleBeforeToggle as EventListener);
     this.removeEventListener("toggle", this.#handleToggle as EventListener);
     this.removeEventListener("keydown", this.#handleMenuKeyDown);
     this.removeEventListener("pointermove", this.#handlePointerMove);
+    this.removeEventListener("focusin", this.#handleFocusIn);
     this.#detachInvokers();
     super.disconnectedCallback();
   }
@@ -197,16 +198,7 @@ export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") 
     this.trigger = (this.#invokers[0] as HTMLButtonElement) ?? null;
 
     this.#invokers.forEach((invoker) => {
-      // The sole-invoker anchor fallback in #resolveAnchorTargetId() needs a real id to resolve
-      // against — an unset id reads back as "", which AnchorController#resolve() treats the same
-      // as no target at all, silently leaving the menu unanchored.
-      if (!invoker.id) {
-        invoker.id = createId();
-      }
-
-      invoker.setAttribute("aria-haspopup", "menu");
-      invoker.setAttribute("aria-expanded", "false");
-      invoker.setAttribute("aria-controls", this.getId());
+      this.#applyInvokerAttributes(invoker, this.matches(":popover-open"));
       invoker.addEventListener("click", this.#handleInvokerActivate);
       invoker.addEventListener("keydown", this.#handleInvokerKeyDown);
     });
@@ -218,12 +210,36 @@ export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") 
     }
   }
 
+  #applyInvokerAttributes(invoker: HTMLElement, expanded: boolean) {
+    this.#attributes.set(invoker, {
+      "aria-haspopup": "menu",
+      "aria-expanded": String(expanded),
+      "aria-controls": this.getId(),
+    });
+
+    if (this.disabled) {
+      this.#attributes.set(invoker, { disabled: "disabled" });
+    }
+  }
+
   #detachInvokers() {
     this.#invokers.forEach((invoker) => {
       invoker.removeEventListener("click", this.#handleInvokerActivate);
       invoker.removeEventListener("keydown", this.#handleInvokerKeyDown);
     });
+    this.#attributes.releaseAll();
   }
+
+  #handleBeforeToggle = () => {
+    const invokers = this.#findInvokers();
+    const changed =
+      invokers.length !== this.#invokers.length ||
+      invokers.some((invoker, index) => invoker !== this.#invokers[index]);
+
+    if (changed) {
+      this.#discoverInvokers();
+    }
+  };
 
   #handleInvokerActivate = (event: Event) => {
     this.#activeInvoker = event.currentTarget as HTMLElement;
@@ -253,16 +269,9 @@ export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") 
     });
   }
 
-  #getTabIndex(element: HTMLElement) {
-    if (element.shadowRoot?.delegatesFocus || element.getAttribute("tabindex") === null) {
-      return null;
-    }
-
-    return String(getTabIndex(element));
-  }
-
   #initializeTabbables() {
     this.#tabbables = this.#findTabbables();
+    this.#tabbableAttributes.releaseExcept(this.#tabbables);
     this.#itemLabels = [];
     const active =
       this.#tabbables.find((element) => element.matches("[aria-current]")) ?? this.#tabbables[0];
@@ -273,14 +282,7 @@ export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") 
         this.#itemLabels[index] = text;
       }
 
-      const tabindex = this.#getTabIndex(element);
-      if (tabindex != null) {
-        element.setAttribute(INITIAL_TABINDEX_ATTR, tabindex);
-      }
-
-      if (element !== active) {
-        element.setAttribute("tabindex", "-1");
-      }
+      this.#tabbableAttributes.set(element, { tabindex: element === active ? "0" : "-1" });
     });
   }
 
@@ -289,19 +291,17 @@ export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") 
 
     if (disabled) {
       this.internals.states.add("disabled");
-      this.#invokers.forEach((invoker) => invoker.setAttribute("disabled", "disabled"));
+      this.#invokers.forEach((invoker) => this.#attributes.set(invoker, { disabled: "disabled" }));
     } else {
       this.internals.states.delete("disabled");
-      this.#invokers.forEach((invoker) => invoker.removeAttribute("disabled"));
+      this.#invokers.forEach((invoker) => this.#attributes.set(invoker, { disabled: null }));
     }
   }
 
   #handleToggle = (event: ToggleEvent) => {
     const opening = event.newState === "open";
 
-    this.#invokers.forEach((invoker) => {
-      invoker.ariaExpanded = opening ? "true" : "false";
-    });
+    this.#invokers.forEach((invoker) => this.#applyInvokerAttributes(invoker, opening));
 
     if (opening) {
       this.#tabbables[0]?.focus();
@@ -406,12 +406,24 @@ export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") 
     }
   };
 
+  #handleFocusIn = (event: FocusEvent) => {
+    const target = event.target as Node;
+    const item = this.#tabbables.find((option) => option === target || option.contains(target));
+
+    if (item) {
+      this.#makeTabStop(item);
+    }
+  };
+
+  #makeTabStop(item: HTMLElement) {
+    this.#tabbables.forEach((option) => {
+      this.#tabbableAttributes.set(option, { tabindex: option === item ? "0" : "-1" });
+    });
+  }
+
   #moveFocusTo(item: HTMLElement, options?: FocusOptions) {
+    this.#makeTabStop(item);
     item.focus(options);
-    item.setAttribute("tabindex", "0");
-    this.#tabbables
-      .filter((option) => option !== item)
-      .forEach((option) => option.setAttribute("tabindex", "-1"));
   }
 
   #handlePointerMove = (event: PointerEvent) => {
