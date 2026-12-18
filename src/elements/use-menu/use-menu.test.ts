@@ -2,9 +2,12 @@ import { afterEach, expect, describe, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-lit";
 import { html } from "lit";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import "./use-menu";
 import { UseMenu } from "./use-menu";
+import { morph, replaceWithClone } from "../../utils/morph-test-helpers";
+import { idiomorphCallbacks } from "../../morph/morph";
 import "../use-caret/use-caret";
 import "../use-layout/use-layout";
 // The menu's positioning and surface styling live in the design system's theme layer, not in
@@ -104,7 +107,7 @@ describe("use-menu", () => {
       });
     });
 
-    it("assigns the sole invoker an id and anchors to it even when the markup didn't set one", async () => {
+    it("anchors to the sole invoker without giving it an id", async () => {
       render(html`
         <button popovertarget="id-less-menu">Open</button>
         <use-menu id="id-less-menu" popover aria-label="Menu">
@@ -116,7 +119,7 @@ describe("use-menu", () => {
       const menu = document.getElementById("id-less-menu") as UseMenu;
       await menu.updateComplete;
 
-      expect(trigger.id).not.toBe("");
+      expect(trigger.id).toBe("");
 
       await userEvent.click(trigger);
       await waitForOpenState(menu, true);
@@ -667,6 +670,140 @@ describe("use-menu", () => {
       await userEvent.hover(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')[1]);
 
       expect(document.activeElement).toBe(input);
+    });
+  });
+
+  describe("morphing", () => {
+    function renderMenu() {
+      render(html`
+        <button id="trigger" popovertarget="morph-menu">Menu</button>
+        <use-menu id="morph-menu" popover aria-label="Menu">
+          <button role="menuitem">menu item 1</button>
+        </use-menu>
+      `);
+
+      const trigger = document.getElementById("trigger") as HTMLButtonElement;
+      const menu = document.getElementById("morph-menu") as UseMenu;
+      return { trigger, menu };
+    }
+
+    it("points its invoker at it with aria-controls", async () => {
+      const { trigger, menu } = renderMenu();
+      await menu.updateComplete;
+
+      expect(trigger.getAttribute("aria-controls")).toBe("morph-menu");
+      expect(trigger.id).toBe("trigger");
+    });
+
+    it("keeps its invoker's ARIA through a morph with the use-wc/morph hook", async () => {
+      const { trigger, menu } = renderMenu();
+      await menu.updateComplete;
+
+      morph(
+        trigger,
+        '<button id="trigger" popovertarget="morph-menu">Menu</button>',
+        idiomorphCallbacks,
+      );
+      await settle();
+
+      expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+      expect(trigger.getAttribute("aria-controls")).toBe("morph-menu");
+
+      await userEvent.click(trigger);
+      await waitForOpenState(menu, true);
+
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("puts its invoker's ARIA back when it opens after a morph without a hook", async () => {
+      const { trigger, menu } = renderMenu();
+      await menu.updateComplete;
+
+      morph(trigger, '<button id="trigger" popovertarget="morph-menu">Menu</button>');
+      await settle();
+
+      expect(trigger.hasAttribute("aria-haspopup")).toBe(false);
+
+      await userEvent.click(trigger);
+      await waitForOpenState(menu, true);
+
+      expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
+      expect(trigger.getAttribute("aria-controls")).toBe("morph-menu");
+    });
+
+    it("wires up an invoker replaced by an equal new one when it opens", async () => {
+      const { trigger, menu } = renderMenu();
+      await menu.updateComplete;
+
+      const replacement = replaceWithClone(
+        trigger,
+        '<button id="trigger" popovertarget="morph-menu">Menu</button>',
+      );
+      await userEvent.click(replacement);
+      await waitForOpenState(menu, true);
+
+      expect(replacement.getAttribute("aria-haspopup")).toBe("menu");
+      expect(replacement.getAttribute("aria-expanded")).toBe("true");
+      expect(replacement.getAttribute("aria-controls")).toBe("morph-menu");
+    });
+
+    describe("roving tabindex", () => {
+      const menuMarkup = `<use-menu aria-label="Menu">
+        <button role="menuitem">menu item 1</button>
+        <button role="menuitem">menu item 2</button>
+        <button role="menuitem">menu item 3</button>
+      </use-menu>`;
+
+      async function renderInlineMenu() {
+        render(
+          html`<button id="menu-before">before</button>${unsafeHTML(menuMarkup)}<button
+              id="menu-after"
+            >
+              after
+            </button>`,
+        );
+        const menu = document.querySelector("use-menu") as UseMenu;
+        await menu.updateComplete;
+        const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+        const before = document.getElementById("menu-before") as HTMLButtonElement;
+        const after = document.getElementById("menu-after") as HTMLButtonElement;
+        return { menu, items, before, after };
+      }
+
+      it("keeps one tab stop when a morph strips the items' tabindex", async () => {
+        const { menu, items, before, after } = await renderInlineMenu();
+
+        morph(menu, menuMarkup);
+        await settle();
+
+        before.focus();
+        await userEvent.keyboard("{Tab}");
+        expect(document.activeElement).toBe(items[0]);
+        await userEvent.keyboard("{Tab}");
+        expect(document.activeElement).toBe(after);
+      });
+
+      it("still moves with arrow keys and returns to the last item through a morph with the use-wc/morph hook", async () => {
+        const { items, before, after } = await renderInlineMenu();
+
+        items[0].focus();
+        await userEvent.keyboard("{ArrowDown}");
+        expect(document.activeElement).toBe(items[1]);
+
+        morph(document.querySelector("use-menu") as UseMenu, menuMarkup, idiomorphCallbacks);
+        await settle();
+
+        await userEvent.keyboard("{ArrowDown}");
+        expect(document.activeElement).toBe(items[2]);
+        await userEvent.keyboard("{Tab}");
+        expect(document.activeElement).toBe(after);
+        await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+        expect(document.activeElement).toBe(items[2]);
+        await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+        expect(document.activeElement).toBe(before);
+      });
     });
   });
 });
