@@ -5,6 +5,8 @@ import { html } from "lit";
 
 import "./use-switch-input";
 import { UseSwitchInput } from "./use-switch-input";
+import { morph, settle } from "../../utils/morph-test-helpers";
+import { idiomorphCallbacks } from "../../morph/morph";
 
 type AccessibilityNode = {
   role?: { value: string };
@@ -300,5 +302,48 @@ describe("use-switch-input", () => {
 
     expect(switchInput.checked).toBe(true);
     expect(new FormData(form).get("power")).toBe("on");
+  });
+
+  describe("morphing", () => {
+    it("stays in the tab order through a morph with the use-wc/morph hook", async () => {
+      render(
+        html`<button type="button" id="switch-before">before</button
+          ><use-switch-input aria-label="Power"></use-switch-input>`,
+      );
+      const switchInput = document.querySelector("use-switch-input") as UseSwitchInput;
+      await switchInput.updateComplete;
+
+      morph(
+        switchInput,
+        '<use-switch-input aria-label="Power"></use-switch-input>',
+        idiomorphCallbacks,
+      );
+      await settle();
+
+      document.getElementById("switch-before")!.focus();
+      await userEvent.keyboard("{Tab}");
+      expect(document.activeElement).toBe(switchInput);
+      await userEvent.keyboard(" ");
+      expect(switchInput.checked).toBe(true);
+    });
+
+    it("keeps the page's own tabindex through a morph after it is enabled again", async () => {
+      render(html`<use-switch-input aria-label="Power" tabindex="-1"></use-switch-input>`);
+      const switchInput = document.querySelector("use-switch-input") as UseSwitchInput;
+      await switchInput.updateComplete;
+
+      switchInput.disabled = true;
+      await switchInput.updateComplete;
+      switchInput.disabled = false;
+      await switchInput.updateComplete;
+
+      morph(
+        switchInput,
+        '<use-switch-input aria-label="Power"></use-switch-input>',
+        idiomorphCallbacks,
+      );
+      await settle();
+      expect(switchInput.getAttribute("tabindex")).toBe("-1");
+    });
   });
 });

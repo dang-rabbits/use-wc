@@ -1,6 +1,7 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import createId from "../../utils/create-id";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
 import { UseTreeitem } from "../use-treeitem/use-treeitem";
 
 const FORM_DATA_KEY = "__value";
@@ -12,16 +13,18 @@ const FORM_DATA_KEY = "__value";
  *
  * A convenience for distributing a custom indicator to every item at once: slot an icon into
  * `use-tree` itself under `expanded-indicator`, `collapsed-indicator`, `selected-indicator`, or
- * `deselected-indicator`, and it's cloned into each lazily-discovered `use-treeitem`'s matching
- * slot. This is per-item slotting, just done once for the whole tree — it doesn't replace
- * `use-treeitem`'s own static hooks (`expandedIcon`, `collapsedIcon`, `selectedIcon`,
- * `deselectedIcon`), which still apply for indicators the tree hasn't cloned one over.
+ * `deselected-indicator`, and each `use-treeitem` renders a copy of it in its own shadow root in
+ * place of that default indicator, where a morph or re-render of the page can't remove it. Style
+ * the copies through the item's `::part(*-indicator)`, or with inline styles on the icon, since a
+ * page stylesheet doesn't reach into the item's shadow root. An item's own slotted indicator still
+ * wins, and `use-treeitem`'s static hooks (`expandedIcon`, `collapsedIcon`, `selectedIcon`,
+ * `deselectedIcon`) still apply for indicators the tree doesn't provide.
  *
  * @slot default NodeList of `use-treeitem` elements
- * @slot expanded-indicator - Cloned into every item's `expanded-indicator` slot.
- * @slot collapsed-indicator - Cloned into every item's `collapsed-indicator` slot.
- * @slot selected-indicator - Cloned into every item's `selected-indicator` slot.
- * @slot deselected-indicator - Cloned into every item's `deselected-indicator` slot.
+ * @slot expanded-indicator - Copied into every item in place of its default `expanded-indicator`.
+ * @slot collapsed-indicator - Copied into every item in place of its default `collapsed-indicator`.
+ * @slot selected-indicator - Copied into every item in place of its default `selected-indicator`.
+ * @slot deselected-indicator - Copied into every item in place of its default `deselected-indicator`.
  * @fires input - Fired when the user changes the selection; read the new `value` from the element.
  * @fires change - Fired after `input` when the user changes the selection.
  */
@@ -32,6 +35,7 @@ export class UseTree extends LitElement {
   #id: string;
   #internals: ElementInternals;
   #value = new FormData();
+  #attributes = new LightDomAttributesController(this);
 
   @property()
   name?: string;
@@ -45,6 +49,10 @@ export class UseTree extends LitElement {
       this.#internals.states.add("disabled");
     } else {
       this.#internals.states.delete("disabled");
+    }
+
+    if (this.hasUpdated) {
+      this.#updateTabStop();
     }
   }
 
@@ -76,6 +84,7 @@ export class UseTree extends LitElement {
     super();
     this.#id = createId();
     this.#internals = this.attachInternals();
+    this.#internals.role = "tree";
 
     if (this.hasAttribute("disabled")) {
       this.#internals.states.add("disabled");
@@ -85,47 +94,69 @@ export class UseTree extends LitElement {
     this.addEventListener("focusout", this.#handleFocusOut);
   }
 
-  #mouseDownTarget = null as HTMLElement | null;
+  connectedCallback() {
+    super.connectedCallback();
+
+    if (this.hasUpdated) {
+      this.#initializeActiveOption();
+    }
+  }
+
+  focus(options?: FocusOptions) {
+    this.#initializeActiveOption();
+    this.activeOption?.focus(options);
+  }
+
   #handleMouseDown(event: MouseEvent) {
-    this.#mouseDownTarget = event.target as HTMLElement;
-    this.#mouseDownTarget?.setAttribute("tabindex", "0");
+    const item = (event.target as HTMLElement).closest?.("use-treeitem");
+
+    if (item && !this.disabled) {
+      this.activeOption = item;
+    }
   }
 
   #handleFocusIn(event: HTMLElementEventMap["focusin"]) {
-    let target = event.target as HTMLElement | null;
+    this.tree.tabIndex = -1;
 
-    if (this.#mouseDownTarget) {
-      target = this.#mouseDownTarget;
-    } else if (target === this) {
-      target = this.activeOption;
+    if (event.composedPath()[0] === this.tree) {
+      this.focus();
+      return;
     }
 
-    this.activeOption = target as UseTreeitem;
-    target?.focus();
-    this.setAttribute("tabindex", "-1");
+    const item = (event.target as HTMLElement).closest("use-treeitem");
+
+    if (item) {
+      this.activeOption = item;
+    }
   }
 
   #handleFocusOut(event: HTMLElementEventMap["focusout"]) {
-    if (event.relatedTarget === this) {
-      if (this.#activeOption) {
-        this.activeOption = this.#activeOption;
-        this.#activeOption.focus();
-        this.setAttribute("tabindex", "-1");
-      }
+    if (!this.contains(event.relatedTarget as Node | null)) {
+      this.#updateTabStop();
+    }
+  }
 
+  #updateTabStop() {
+    if (this.disabled) {
+      this.tree.removeAttribute("tabindex");
+    } else {
+      this.tree.tabIndex = 0;
+    }
+  }
+
+  #initializeActiveOption() {
+    if (this.disabled) {
       return;
     }
 
-    if (this.contains(event.relatedTarget as Node)) {
-      return;
-    }
-
-    this.setAttribute("tabindex", "0");
+    const option =
+      this.#activeOption && this.contains(this.#activeOption)
+        ? this.#activeOption
+        : (this.firstSelected ?? this.lazyQueryItems().at(0) ?? null);
+    this.activeOption = option;
   }
 
   #handleClick(event: HTMLElementEventMap["click"]) {
-    this.#mouseDownTarget = null;
-
     if (this.disabled) {
       return;
     }
@@ -191,33 +222,26 @@ export class UseTree extends LitElement {
     }
   }
 
-  #indicatorSlotNames = [
-    "expanded-indicator",
-    "collapsed-indicator",
-    "selected-indicator",
-    "deselected-indicator",
-  ] as const;
+  /**
+   * The element the author slotted into one of the tree's indicator slots, if any. Each item
+   * renders a copy of it in its own shadow root in place of its default indicator.
+   */
+  indicatorSource(
+    slotName:
+      | "expanded-indicator"
+      | "collapsed-indicator"
+      | "selected-indicator"
+      | "deselected-indicator",
+  ) {
+    return (
+      this.shadowRoot
+        ?.querySelector<HTMLSlotElement>(`slot[name="${slotName}"]`)
+        ?.assignedElements()[0] ?? null
+    );
+  }
 
-  #initializeTreeItems() {
-    const lazyItems = this.lazyQueryItems();
-
-    const indicatorIcons = this.#indicatorSlotNames.map((slotName) => {
-      const icon = (
-        this.shadowRoot?.querySelector(`slot[name="${slotName}"]`) as HTMLSlotElement | null
-      )?.assignedElements({ flatten: true })[0] as HTMLElement | undefined;
-
-      return { slotName, icon };
-    });
-
-    lazyItems.forEach((item) => {
-      indicatorIcons.forEach(({ slotName, icon }) => {
-        const clone = icon?.cloneNode(true) as HTMLElement | undefined;
-        if (clone) {
-          clone.slot = slotName;
-          item.appendChild(clone);
-        }
-      });
-    });
+  #refreshItemIndicators() {
+    this.lazyQueryItems().forEach((item) => item.requestUpdate());
   }
 
   #activeOption: UseTreeitem | null = null;
@@ -225,29 +249,23 @@ export class UseTree extends LitElement {
     return this.#activeOption;
   }
   set activeOption(option: UseTreeitem | null) {
-    this.#activeOption?.setAttribute("tabindex", "-1");
     this.#activeOption = option;
-    option?.setAttribute("tabindex", "0");
+    this.#attributes.releaseExcept(option ? [option] : []);
+
+    if (option) {
+      this.#attributes.set(option, { tabindex: "-1" });
+    }
   }
 
   firstUpdated() {
     this.#initializeValue();
-    this.#initializeTreeItems();
-
-    this.setAttribute("role", "tree");
-
-    if (!this.hasAttribute("disabled")) {
-      this.activeOption = this.firstSelected ?? this.lazyQueryItems().at(0) ?? null;
-      this.setAttribute("tabindex", "0");
-    }
+    this.#refreshItemIndicators();
+    this.#initializeActiveOption();
+    this.#updateTabStop();
   }
 
   updated() {
-    if (this.multiple) {
-      this.setAttribute("aria-multiselectable", "true");
-    } else {
-      this.removeAttribute("aria-multiselectable");
-    }
+    this.#internals.ariaMultiSelectable = this.multiple ? "true" : null;
   }
 
   get #dataKey() {
@@ -300,7 +318,7 @@ export class UseTree extends LitElement {
         return true;
       }
 
-      const parent = item.parentElement?.closest('[role="treeitem"]') as UseTreeitem;
+      const parent = item.parentElement?.closest("use-treeitem") as UseTreeitem;
 
       if (parent && parent.expanded) {
         return true;
@@ -322,8 +340,7 @@ export class UseTree extends LitElement {
     }
 
     const options = this.queryLazyAvailableItems();
-    const activeId = this.activeOption?.id;
-    const activeIndex = activeId ? options.findIndex((option) => option.id === activeId) : -1;
+    const activeIndex = this.activeOption ? options.indexOf(this.activeOption) : -1;
 
     let moveTo: UseTreeitem | undefined;
     switch (event.key) {
@@ -385,11 +402,29 @@ export class UseTree extends LitElement {
         @click=${this.#handleClick}
         @keydown=${this.#handleKeyDown}
       >
-        <slot name="expanded-indicator" part="expanded-indicator"></slot>
-        <slot name="collapsed-indicator" part="collapsed-indicator"></slot>
-        <slot name="selected-indicator" part="selected-indicator" aria-hidden="true"></slot>
-        <slot name="deselected-indicator" part="deselected-indicator" aria-hidden="true"></slot>
-        <slot></slot>
+        <slot
+          name="expanded-indicator"
+          part="expanded-indicator"
+          @slotchange=${this.#refreshItemIndicators}
+        ></slot>
+        <slot
+          name="collapsed-indicator"
+          part="collapsed-indicator"
+          @slotchange=${this.#refreshItemIndicators}
+        ></slot>
+        <slot
+          name="selected-indicator"
+          part="selected-indicator"
+          aria-hidden="true"
+          @slotchange=${this.#refreshItemIndicators}
+        ></slot>
+        <slot
+          name="deselected-indicator"
+          part="deselected-indicator"
+          aria-hidden="true"
+          @slotchange=${this.#refreshItemIndicators}
+        ></slot>
+        <slot @slotchange=${this.#initializeActiveOption}></slot>
       </div>
     `;
   }

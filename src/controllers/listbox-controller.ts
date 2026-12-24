@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { ActiveDescendantController } from "./active-descendant-controller";
-import { isFollowedClick } from "./use-pick-event";
+import { isFollowedClick } from "../utils/use-pick-event";
 
 export interface ListboxOptions {
   /** The `role="listbox"` element around the options. It never takes focus. */

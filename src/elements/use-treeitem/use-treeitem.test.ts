@@ -4,6 +4,8 @@ import { html } from "lit";
 
 import "./use-treeitem";
 import { UseTreeitem } from "./use-treeitem";
+import { morph, settle } from "../../utils/morph-test-helpers";
+import { idiomorphCallbacks } from "../../morph/morph";
 // Theming (mask-image tokens) lives in the design system's theme layer, not in the component's
 // own styles, so it has to be loaded explicitly here. theme.css consumes custom properties
 // defined in tokens.css, so both are required.
@@ -11,16 +13,15 @@ import "../../styles/tokens.css";
 import "../../styles/theme.css";
 
 describe("use-treeitem", () => {
-  it("can be created from script, getting an id once connected", async () => {
+  it("can be created from script without writing attributes", async () => {
     const item = document.createElement("use-treeitem");
 
     expect(item).toBeInstanceOf(UseTreeitem);
-    expect(item.hasAttribute("id")).toBe(false);
 
     document.body.append(item);
     await item.updateComplete;
 
-    expect(item.id).not.toBe("");
+    expect(item.getAttributeNames()).toEqual([]);
     item.remove();
   });
 
@@ -187,5 +188,24 @@ describe("use-treeitem", () => {
     ) as HTMLElement;
 
     expect(getComputedStyle(icon).maskImage).not.toBe("none");
+  });
+
+  describe("morphing", () => {
+    it("keeps a nested item in its parent's tree-items slot through a morph with the use-wc/morph hook", async () => {
+      render(html`
+        <use-treeitem value="1" expanded>
+          Parent
+          <use-treeitem value="1a">Child</use-treeitem>
+        </use-treeitem>
+      `);
+      const parent = document.querySelector("use-treeitem") as UseTreeitem;
+      const child = parent.querySelector("use-treeitem") as UseTreeitem;
+      await parent.updateComplete;
+
+      morph(child, '<use-treeitem value="1a">Child</use-treeitem>', idiomorphCallbacks);
+      await settle();
+
+      expect(child.assignedSlot?.name).toBe("tree-items");
+    });
   });
 });

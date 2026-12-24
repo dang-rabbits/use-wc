@@ -1,8 +1,7 @@
 import { LitElement, html } from "lit";
 import { customElement } from "lit/decorators.js";
-import { getTabIndex, isTabbable } from "tabbable";
-
-const INITIAL_TABINDEX_ATTR = "data-usewc-widget-tabindex";
+import { isTabbable } from "tabbable";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
 
 /**
  * Nested controls are removed from the tab flow until the user activates the widget with `Enter` or `F2`. Clicking on a control will also activate the widget. Widgets are deactivated with `Escape` or `F2` keys or when the user clicks outside of the widget.
@@ -25,10 +24,10 @@ const INITIAL_TABINDEX_ATTR = "data-usewc-widget-tabindex";
 export class UseWidget extends LitElement {
   #active: boolean = false;
   #tabbables: HTMLElement[] = [];
+  #tabbableAttributes = new LightDomAttributesController(this);
 
-  createRenderRoot() {
-    return this;
-  }
+  /** Keeps the attributes the widget writes on itself, `tabindex` and `active`, through morphs. */
+  protected hostAttributes = new LightDomAttributesController(this);
 
   #findTabbables() {
     const walker = document.createTreeWalker(this, NodeFilter.SHOW_ELEMENT, {
@@ -48,24 +47,19 @@ export class UseWidget extends LitElement {
     return elements as HTMLElement[];
   }
 
-  #getTabIndex(element: HTMLElement) {
-    if (element.shadowRoot?.delegatesFocus && element.getAttribute("tabindex") === null) {
-      return "0";
-    }
-
-    return String(getTabIndex(element));
-  }
-
   initializeWidget() {
     if (!this.hasAttribute("tabindex")) {
-      this.setAttribute("tabindex", "0");
+      this.hostAttributes.set(this, { tabindex: this.#active ? "-1" : "0" });
     }
 
+    this.#tabbableAttributes.releaseAll();
     this.#tabbables = this.#findTabbables();
-    this.#tabbables.forEach((element) => {
-      element.setAttribute(INITIAL_TABINDEX_ATTR, this.#getTabIndex(element));
-      element.setAttribute("tabindex", "-1");
-    });
+
+    if (!this.#active) {
+      this.#tabbables.forEach((element) => {
+        this.#tabbableAttributes.set(element, { tabindex: "-1" });
+      });
+    }
 
     this.#unwatchMutations();
     this.#watchMutations();
@@ -74,46 +68,72 @@ export class UseWidget extends LitElement {
   enableWidget(autofocus: boolean = true) {
     if (!this.#active) {
       this.#active = true;
-      this.setAttribute("active", "");
-      this.#tabbables.forEach((element) => {
-        const tabindex = element.getAttribute(INITIAL_TABINDEX_ATTR);
-        if (tabindex) {
-          element.setAttribute("tabindex", tabindex);
-        }
-      });
+      this.hostAttributes.set(this, { active: "" });
+      this.#tabbableAttributes.releaseAll();
 
       if (autofocus) {
         this.#tabbables.at(0)?.focus();
       }
 
-      this.setAttribute("tabindex", "-1");
+      this.hostAttributes.set(this, { tabindex: "-1" });
     }
   }
 
   disableWidget(returnFocus: boolean = true) {
     if (this.#active) {
       this.#active = false;
-      this.removeAttribute("active");
+      this.hostAttributes.set(this, { active: null });
 
       this.#tabbables.forEach((element) => {
-        if (element.getAttribute(INITIAL_TABINDEX_ATTR)) {
-          element.setAttribute("tabindex", "-1");
-        }
+        this.#tabbableAttributes.set(element, { tabindex: "-1" });
       });
+
+      this.hostAttributes.set(this, { tabindex: "0" });
 
       if (returnFocus) {
         this.focus();
       }
-
-      this.setAttribute("tabindex", "0");
     }
   }
+
+  #applyState() {
+    this.hostAttributes.set(this, { active: this.#active ? "" : null });
+
+    if (!this.#active) {
+      this.#tabbables.forEach((element) => {
+        this.#tabbableAttributes.set(element, { tabindex: "-1" });
+      });
+    }
+  }
+
+  #handleFocusIn = (event: FocusEvent) => {
+    const target = event.target as HTMLElement;
+
+    if (
+      this.#active ||
+      !this.#tabbables.includes(target) ||
+      target.getAttribute("tabindex") === "-1"
+    ) {
+      return;
+    }
+
+    this.#applyState();
+
+    if (!this.hasAttribute("tabindex")) {
+      this.hostAttributes.set(this, { tabindex: "0" });
+    }
+
+    this.focus();
+  };
 
   firstUpdated() {
     this.initializeWidget();
 
+    this.addEventListener("focusin", this.#handleFocusIn);
+
     this.addEventListener("keydown", (event) => {
       const target = event.target as HTMLElement;
+      this.#applyState();
 
       switch (event.key) {
         case "Enter":
@@ -201,7 +221,17 @@ export class UseWidget extends LitElement {
     );
   }
 
+  connectedCallback() {
+    super.connectedCallback();
+
+    if (this.hasUpdated) {
+      this.initializeWidget();
+    }
+  }
+
   disconnectedCallback() {
+    super.disconnectedCallback();
+    this.#active = false;
     this.#unwatchMutations();
   }
 

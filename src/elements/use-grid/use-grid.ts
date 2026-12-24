@@ -5,10 +5,10 @@ import { UseGridRow } from "./use-gridrow";
 import { UseGridCell } from "./use-gridcell";
 import { SELECTION_CELL_ATTRIBUTE } from "./constants";
 import createId from "../../utils/create-id";
+import { defaultedProperty } from "../../utils/defaulted-property";
 
 const FORM_DATA_KEY = "__value";
-const indicators = ["selected", "deselected"] as const;
-type Indicator = (typeof indicators)[number];
+type Indicator = "selected" | "deselected";
 
 const selectWithTokens = ["row", "control", "none"] as const;
 type SelectWithToken = (typeof selectWithTokens)[number];
@@ -63,17 +63,14 @@ export class UseGrid extends LitElement {
     return this.#internals;
   }
 
-  @property({ type: String, reflect: true, attribute: "selectmode" })
-  selectmode: "multiple" | "single" | "none" = "none";
+  @defaultedProperty("none")
+  declare selectmode: "multiple" | "single" | "none";
 
-  @property({ type: String, reflect: true })
-  selectwith: SelectWith = "row";
+  @defaultedProperty("row")
+  declare selectwith: SelectWith;
 
-  @property({ type: String, reflect: true })
-  name = "";
-
-  @property({ type: String, reflect: true })
-  role = "grid";
+  @defaultedProperty("")
+  declare name: string;
 
   @property({ type: Boolean, reflect: true })
   disabled = false;
@@ -88,6 +85,7 @@ export class UseGrid extends LitElement {
   constructor() {
     super();
     this.#internals = this.attachInternals();
+    this.#internals.role = "grid";
   }
 
   get #selectWithTokens(): Set<SelectWithToken> {
@@ -246,11 +244,8 @@ export class UseGrid extends LitElement {
 
   updated(changedProps: Map<string, unknown>) {
     if (changedProps.has("selectmode")) {
-      if (this.isMultiSelect) {
-        this.setAttribute("aria-multiselectable", "true");
-      } else {
-        this.removeAttribute("aria-multiselectable");
-      }
+      this.#internals.ariaMultiSelectable = this.isMultiSelect ? "true" : null;
+      this.querySelectorAll("use-gridrow").forEach((row) => row.syncSelectedState());
     }
 
     if (changedProps.has("selectwith")) {
@@ -295,12 +290,16 @@ export class UseGrid extends LitElement {
     this.addEventListener("click", this.#handleClick);
     this.addEventListener("input", this.#onSelectionControlInput, { capture: true });
     this.addEventListener("change", this.#onChange, { capture: true });
+    this.addEventListener("focusin", this.#handleFocusIn);
+    this.addEventListener("focusout", this.#handleFocusOut);
   }
   disconnectedCallback() {
     this.removeEventListener("keydown", this.#onKeyDown);
     this.removeEventListener("click", this.#handleClick);
     this.removeEventListener("input", this.#onSelectionControlInput, { capture: true });
     this.removeEventListener("change", this.#onChange, { capture: true });
+    this.removeEventListener("focusin", this.#handleFocusIn);
+    this.removeEventListener("focusout", this.#handleFocusOut);
     this.#unwatchMutations();
     super.disconnectedCallback();
   }
@@ -312,10 +311,45 @@ export class UseGrid extends LitElement {
   // focuses a control directly, even one dragged off before mouseup), so that path has to claim the
   // roving stop the same way or the previously-focused cell's own tab stop never gets released.
   claimRovingTabStop(cell: HTMLElement) {
+    this.#rovingCell = cell;
     this.#getCellCache().cells.forEach((candidate) => {
-      candidate.tabIndex = candidate === cell ? 0 : -1;
+      if (candidate instanceof UseGridCell) {
+        candidate.tabStop = candidate === cell;
+      }
     });
   }
+
+  #rovingCell: HTMLElement | null = null;
+
+  get #tabStop() {
+    return this.shadowRoot?.querySelector<HTMLElement>('[part="grid"]') ?? null;
+  }
+
+  #handleFocusIn = (event: FocusEvent) => {
+    const tabStop = this.#tabStop;
+
+    if (!tabStop) {
+      return;
+    }
+
+    tabStop.tabIndex = -1;
+
+    if (event.composedPath()[0] === tabStop) {
+      const cell = this.#rovingCell ?? this.#getCellCache().cells[0];
+
+      if (cell) {
+        this.#focusGridCell(cell);
+      }
+    }
+  };
+
+  #handleFocusOut = (event: FocusEvent) => {
+    const tabStop = this.#tabStop;
+
+    if (tabStop && !this.contains(event.relatedTarget as Node | null)) {
+      tabStop.tabIndex = 0;
+    }
+  };
 
   // Move the roving tabindex to `cell` and focus it. A selection cell is `mode="action"`, so
   // focusing it forwards focus to its checkbox/radio and drops the cell back out of the tab
@@ -340,7 +374,7 @@ export class UseGrid extends LitElement {
     // A focused radio in the injected column would arrow-navigate its own group; the grid owns
     // Arrow keys, so cancel that even when the grid itself doesn't move (edge of the grid).
     if (
-      active.hasAttribute(SELECTION_CELL_ATTRIBUTE) &&
+      active === active.closest<UseGridRow>("use-gridrow")?.selectionCell &&
       ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)
     ) {
       event.preventDefault();
@@ -510,12 +544,12 @@ export class UseGrid extends LitElement {
       return null;
     }
 
-    const selectionCell = target.closest(`use-gridcell[${SELECTION_CELL_ATTRIBUTE}]`);
-    if (!selectionCell || !this.contains(selectionCell)) {
+    const row = target.closest<UseGridRow>("use-gridrow");
+    if (!row || row.selectionInput !== target || !this.contains(row)) {
       return null;
     }
 
-    return selectionCell;
+    return row.selectionCell;
   }
 
   #onSelectionControlInput = (event: Event) => {
@@ -576,9 +610,7 @@ export class UseGrid extends LitElement {
       return;
     }
 
-    const headerInput = this.querySelector<HTMLInputElement>(
-      `use-gridhead use-gridcell[${SELECTION_CELL_ATTRIBUTE}] input`,
-    );
+    const headerInput = this.querySelector<UseGridRow>("use-gridhead use-gridrow")?.selectionInput;
     if (!headerInput) {
       return;
     }
@@ -592,12 +624,16 @@ export class UseGrid extends LitElement {
   render() {
     return html`
       <div part="grid">
-        <slot name="selected-indicator" part="selected-indicator">
-          <span part="selected-indicator-default" aria-hidden="true">✔</span>
-        </slot>
-        <slot name="deselected-indicator" part="deselected-indicator">
-          <span part="deselected-indicator-default" aria-hidden="true">&nbsp;</span>
-        </slot>
+        <slot
+          name="selected-indicator"
+          part="selected-indicator"
+          @slotchange=${this.#refreshRowIndicators}
+        ></slot>
+        <slot
+          name="deselected-indicator"
+          part="deselected-indicator"
+          @slotchange=${this.#refreshRowIndicators}
+        ></slot>
         <slot></slot>
       </div>
     `;
@@ -607,15 +643,42 @@ export class UseGrid extends LitElement {
     return Array.from(this.querySelectorAll("use-gridbody use-gridrow")) as Array<UseGridRow>;
   }
 
-  #indicatorSlotCache: Partial<Record<Indicator, HTMLElement>> = {};
-  #getIndicator(indicator: Indicator) {
-    if (!this.#indicatorSlotCache[indicator]) {
-      this.#indicatorSlotCache[indicator] = (
-        this.shadowRoot?.querySelector(`slot[name="${indicator}-indicator"]`) as HTMLSlotElement
-      )?.assignedElements({ flatten: true })[0] as HTMLElement | undefined;
+  /**
+   * The element the author slotted into the grid's `selected-indicator` or `deselected-indicator`
+   * slot, if any. Each body row renders a copy of it in its own shadow root.
+   */
+  indicatorSource(indicator: Indicator) {
+    return (
+      this.shadowRoot
+        ?.querySelector<HTMLSlotElement>(`slot[name="${indicator}-indicator"]`)
+        ?.assignedElements()[0] ?? null
+    );
+  }
+
+  #refreshRowIndicators() {
+    this.querySelectorAll("use-gridrow").forEach((row) => row.requestUpdate());
+  }
+
+  #rowContentChangeQueued = false;
+
+  /**
+   * Re-initializes the grid's rows after a row's children change, such as when a morph or
+   * re-render removes the selection cell it inserted or replaces the author's cells. Called by
+   * `use-gridrow`; changes from several rows in one task are handled once.
+   */
+  rowContentChanged() {
+    if (this.#rowContentChangeQueued || !this.#hasInitializedRows) {
+      return;
     }
 
-    return this.#indicatorSlotCache[indicator];
+    this.#rowContentChangeQueued = true;
+    queueMicrotask(() => {
+      this.#rowContentChangeQueued = false;
+
+      if (this.isConnected && !this.#initializing) {
+        this.#initializeGridRows();
+      }
+    });
   }
 
   #initializeGridRows() {
@@ -633,45 +696,23 @@ export class UseGrid extends LitElement {
       // existence and the cell owns its own control (`use-gridrow.reconcileSelectorCell`,
       // `use-gridcell`).
       row.reconcileSelectorCell();
-      row.setAttribute("aria-rowindex", String(rowIndex + 1));
-      const cells = Array.from(row.querySelectorAll<HTMLElement>("use-gridcell"));
-      cells.forEach((cell, colIndex) => {
-        cell.setAttribute("aria-colindex", String(colIndex + 1));
+      row.gridRowIndex = rowIndex + 1;
+      const cells = Array.from(row.querySelectorAll<UseGridCell>("use-gridcell"));
+      cells.forEach((cell, columnIndex) => {
+        cell.gridColumnIndex = columnIndex + 1;
       });
     });
 
     const { colCount } = this.#getCellCache();
-    this.setAttribute("aria-rowcount", String(allRows.length));
-    this.setAttribute("aria-colcount", String(colCount));
-
-    const cloneIndicators = !this.injectsSelectionColumn;
+    this.#internals.ariaRowCount = String(allRows.length);
+    this.#internals.ariaColCount = String(colCount);
 
     this.#lazyQueryGridBodyRows().forEach((row) => {
       if (row.selected && row.value) {
         selectedValues.push(row.value);
       }
 
-      if (!cloneIndicators) {
-        row
-          .querySelectorAll(
-            ':scope > [part~="selected-indicator-default"], :scope > [part~="deselected-indicator-default"]',
-          )
-          .forEach((clone) => clone.remove());
-        return;
-      }
-
-      indicators.forEach((indicator) => {
-        if (row.shadowRoot?.querySelector(`slot[name="${indicator}-indicator"]`)) {
-          return;
-        }
-
-        const nodeClone = this.#getIndicator(indicator)?.cloneNode(true) as HTMLElement;
-
-        if (nodeClone) {
-          nodeClone.slot = `${indicator}-indicator`;
-          row.appendChild(nodeClone);
-        }
-      });
+      row.requestUpdate();
     });
 
     this.value = selectedValues;
@@ -684,8 +725,16 @@ export class UseGrid extends LitElement {
     const firstCell = (this.querySelector(
       'use-gridrow:not([disabled]):not([aria-disabled="true"]) use-gridcell',
     ) ?? this.querySelector("use-gridrow use-gridcell")) as UseGridCell | null;
-    if (firstCell) {
-      firstCell.tabIndex = 0;
+    const rovingCell =
+      this.#rovingCell && this.#getCellCache().cells.includes(this.#rovingCell)
+        ? this.#rovingCell
+        : firstCell;
+    if (rovingCell) {
+      this.claimRovingTabStop(rovingCell);
+    }
+
+    if (this.#tabStop && !this.contains(document.activeElement)) {
+      this.#tabStop.tabIndex = 0;
     }
 
     this.#watchMutations();

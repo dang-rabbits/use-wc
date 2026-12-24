@@ -1,0 +1,96 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as MorphingStories from "./morphing.stories";
+
+<Meta title="Morphing" name="Overview" />
+
+# Morphing
+
+Morphing libraries such as idiomorph, htmx's idiomorph extension, Turbo 8 page refreshes, Alpine morph and Livewire update a page by comparing it with fresh server markup and patching only what changed. That keeps focus, scroll position and element state, but it also treats the server's markup as the whole truth: any attribute or element the server didn't send is removed.
+
+## Why morphing breaks web components
+
+Most `use-wc` elements keep their own markup in their shadow DOM, which morphs never touch. Some elements adopt markup you render instead, so you keep control of it. `use-select-panel-input` turns a plain `<button>` you put inside it into its trigger, and `use-menu` wires up the `[popovertarget]` button that opens it. To do that, they write attributes onto your nodes: `slot="trigger"` so the button shows in the trigger slot, and `aria-haspopup`, `aria-expanded` or `aria-controls` so assistive technology knows what the button does.
+
+Your server never renders those attributes, so the next morph removes them. The trigger falls out of its slot and the invoker stops announcing its menu until the element looks at it again.
+
+## What use-wc keeps out of your markup
+
+- Roles, ARIA states and custom states of the elements themselves live in `ElementInternals`, not in attributes on the host.
+- Generated content, indicators and fallback text render in the shadow DOM.
+- References between your nodes, such as a combobox's active option or the badges describing a button, use element references (`ariaActiveDescendantElement`, `ariaControlsElements`, `ariaDescribedByElements`) instead of generated ids.
+
+What's left are the few attributes that have to sit on a node you rendered. Every `use-wc` element records them in one shared registry, and the `use-wc/morph` hooks read it so your morphing library leaves exactly those attributes alone. Without a hook, the elements write them again the next time they look at the node, such as when the panel opens, but a hook keeps them from going missing at all.
+
+## Try it
+
+"Morph server markup" morphs the server's markup back over the elements. Leave the hook off to see the trigger and invoker lose their attributes, then turn it on and morph again. "Reset" puts the demo back the way the page first rendered it, with the hook off.
+
+<Canvas of={MorphingStories.ServerMarkup} />
+
+## Setup
+
+Import the hook for your library once, where you set the library up.
+
+### idiomorph
+
+Pass `idiomorphCallbacks` to each morph:
+
+```js
+import { Idiomorph } from "idiomorph";
+import { idiomorphCallbacks } from "use-wc/morph";
+
+Idiomorph.morph(element, html, { callbacks: idiomorphCallbacks });
+```
+
+idiomorph calls `beforeAttributeUpdated(attributeName, node, mutationType)` before it updates or removes an attribute, and skips it when the callback returns `false`.
+
+### htmx
+
+htmx's idiomorph extension (`hx-ext="morph"`) calls idiomorph for you, so add the callbacks to idiomorph's defaults:
+
+```js
+import { Idiomorph } from "idiomorph";
+import { idiomorphCallbacks } from "use-wc/morph";
+
+Object.assign(Idiomorph.defaults.callbacks, idiomorphCallbacks);
+```
+
+### Turbo 8
+
+Call `preserveForTurbo()` once. It cancels Turbo's `turbo:before-morph-attribute` event for the attributes `use-wc` owns, and returns a function that stops it:
+
+```js
+import { preserveForTurbo } from "use-wc/morph";
+
+preserveForTurbo();
+```
+
+### Alpine morph
+
+Copy the owned attributes onto the new markup in the `updating` hook, before Alpine patches the element:
+
+```js
+import { copyOwnedAttributes } from "use-wc/morph";
+
+Alpine.morph(element, html, {
+  updating(el, toEl) {
+    copyOwnedAttributes(el, toEl);
+  },
+});
+```
+
+### Livewire
+
+Do the same in Livewire's `morph.updating` hook:
+
+```js
+import { copyOwnedAttributes } from "use-wc/morph";
+
+Livewire.hook("morph.updating", ({ el, toEl }) => {
+  copyOwnedAttributes(el, toEl);
+});
+```
+
+### Another library
+
+`isOwnedAttribute(node, attributeName)` tells you whether a `use-wc` element owns an attribute on a node, for any library with a hook before it changes an attribute.

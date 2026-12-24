@@ -31,6 +31,7 @@ const config: StorybookConfig = {
         ],
         "Localization",
         ["Overview", "Translations"],
+        "Morphing",
       ],
     },
   ],

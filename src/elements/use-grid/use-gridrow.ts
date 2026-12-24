@@ -1,21 +1,21 @@
-import { html, css, type PropertyValues } from "lit";
+import { html, css, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
-import { SELECTION_CELL_ATTRIBUTE, SELECTION_COLUMN_ATTRIBUTE } from "./constants";
+import { SELECTION_CELL_ATTRIBUTE } from "./constants";
 import type { UseGridCell } from "./use-gridcell";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
+import { IndicatorClones } from "../../utils/indicator-clones";
 import strings from "./use-grid.strings.json";
-
-function setAriaFlag(element: Element, name: string, on: boolean) {
-  if (on) {
-    element.setAttribute(name, "true");
-  } else {
-    element.removeAttribute(name);
-  }
-}
 
 /**
  * A row in a `use-grid`. When the grid shows a selection column, the row builds and labels the
  * leading selection control.
+ *
+ * Its `row` role, `aria-selected`, `aria-disabled` and `aria-rowindex` live in `ElementInternals`,
+ * so a morph or re-render that strips the row's attributes doesn't change them.
+ *
+ * @state selection-column `use-gridrow:state(selection-column)`: The row holds the grid's
+ * selection control cell.
  *
  * Its user-facing strings are listed under "strings" in the `use-grid` API table; override them
  * with the `strings` property or the localization add-on.
@@ -36,106 +36,163 @@ export class UseGridRow extends LocalizedElement(UseLocaleElement, strings) {
   @property({ type: String, reflect: true })
   value = "";
 
-  #reflectsAriaDisabled = false;
+  #internals: ElementInternals;
+
+  constructor() {
+    super();
+    this.#internals = this.attachInternals();
+    this.#internals.role = "row";
+  }
+
+  /** The row's 1-based position in its grid, exposed as `aria-rowindex`. Set by the grid. */
+  set gridRowIndex(index: number | null) {
+    this.#internals.ariaRowIndex = index === null ? null : String(index);
+  }
+
+  get gridRowIndex() {
+    const index = this.#internals.ariaRowIndex;
+    return index === null ? null : Number(index);
+  }
 
   firstUpdated() {
-    if (!this.hasAttribute("role")) {
-      this.setAttribute("role", "row");
-    }
     this.reconcileSelectorCell();
   }
 
   updated(changedProperties: PropertyValues) {
-    const selectmode = this.closest("use-grid")?.getAttribute("selectmode") ?? "none";
-    if (selectmode !== "none") {
-      this.setAttribute("aria-selected", this.selected ? "true" : "false");
-    } else {
-      this.removeAttribute("aria-selected");
-    }
-
-    // Reflect the `disabled` prop to `aria-disabled`, but don't clobber an `aria-disabled` the
-    // author set directly (only remove the one we added).
-    if (this.disabled) {
-      this.setAttribute("aria-disabled", "true");
-      this.#reflectsAriaDisabled = true;
-    } else if (this.#reflectsAriaDisabled) {
-      this.removeAttribute("aria-disabled");
-      this.#reflectsAriaDisabled = false;
-    }
+    this.syncSelectedState();
+    this.#internals.ariaDisabled = this.disabled ? "true" : null;
 
     if (
       !this.closest("use-gridhead") ||
       changedProperties.has("locale" as keyof UseGridRow) ||
       changedProperties.has("strings")
     ) {
-      this.#syncSelectorCell();
+      this.reconcileSelectorCell();
     }
   }
 
-  get #selectorCell() {
-    return this.querySelector<UseGridCell>(`:scope > use-gridcell[${SELECTION_CELL_ATTRIBUTE}]`);
+  /** Exposes `selected` as `aria-selected` while the grid allows selection. Called by the grid. */
+  syncSelectedState() {
+    const selectmode = this.closest("use-grid")?.selectmode ?? "none";
+    this.#internals.ariaSelected = selectmode === "none" ? null : String(this.selected);
+  }
+
+  #attributes = new LightDomAttributesController(this);
+  #selectionCell: UseGridCell | null = null;
+  #selectionInput: HTMLInputElement | null = null;
+
+  /** The leading cell holding the grid's selection checkbox or radio, while the row has one. */
+  get selectionCell() {
+    return this.#selectionCell;
+  }
+
+  /** The checkbox or radio in the row's selection cell, while the row has one. */
+  get selectionInput() {
+    return this.#selectionInput;
+  }
+
+  #forgetSelectionCell() {
+    if (this.#selectionCell) {
+      this.#attributes.release(this.#selectionCell);
+    }
+
+    if (this.#selectionInput) {
+      this.#attributes.release(this.#selectionInput);
+    }
+
+    this.#selectionCell = null;
+    this.#selectionInput = null;
+  }
+
+  #removeSelectionCell() {
+    const cell = this.#selectionCell;
+    const isIntact = !!cell && this.#selectionInput?.parentElement === cell;
+    this.#forgetSelectionCell();
+
+    if (isIntact) {
+      cell.remove();
+    }
   }
 
   // The grid owns the selection *policy* (`selectmode` / `selectwith`); the row owns its leading
-  // selection cell — it builds the `use-gridcell` (`mode="action"`) plus the native checkbox/radio,
-  // and removes or rebuilds it when the policy changes. `#syncSelectorCell` keeps that control's
-  // label / disabled state / checked value current. Called by the grid on (re)initialization and by
-  // this row's own first render, so a dynamically added row provisions itself.
+  // selection cell, a `use-gridcell` (`mode="action"`) holding a native checkbox or radio, which it
+  // inserts into its own light DOM. A morph or re-render can remove that cell, or reuse its element
+  // for one of the author's cells, so the row checks it every time it looks again (a first render,
+  // a grid re-initialization, any update and any change to its children) and builds a new one when
+  // the one it made is gone, without ever removing an element the author rendered.
   reconcileSelectorCell() {
     const grid = this.closest("use-grid");
     const wantsColumn = grid?.injectsSelectionColumn ?? false;
-    const existing = this.#selectorCell;
 
     if (!wantsColumn) {
-      existing?.remove();
-      this.removeAttribute(SELECTION_COLUMN_ATTRIBUTE);
+      this.#removeSelectionCell();
+      this.#internals.states.delete("selection-column");
       return;
     }
 
-    this.setAttribute(SELECTION_COLUMN_ATTRIBUTE, "");
+    this.#internals.states.add("selection-column");
 
-    const type = grid?.isMultiSelect ? "checkbox" : "radio";
-    if (existing && existing.querySelector("input")?.type !== type) {
-      existing.remove();
+    const cell = this.#selectionCell;
+    const input = this.#selectionInput;
+
+    if (cell && input && (input.parentElement !== cell || cell.parentElement !== this)) {
+      this.#forgetSelectionCell();
     }
 
-    if (!this.#selectorCell) {
-      const cell = document.createElement("use-gridcell");
-      cell.setAttribute(SELECTION_CELL_ATTRIBUTE, "");
-      cell.setAttribute("mode", "action");
+    if (!this.#selectionCell) {
+      const newCell = document.createElement("use-gridcell");
+      const newInput = document.createElement("input");
+      newCell.append(newInput);
+      this.#selectionCell = newCell;
+      this.#selectionInput = newInput;
+    }
 
-      const input = document.createElement("input");
-      input.type = type;
-      // Kept out of the tab sequence — the grid's roving navigation reaches the cell and the cell
-      // (`mode="action"`) forwards focus to this control.
-      input.tabIndex = -1;
-      cell.appendChild(input);
+    const selectionInput = this.#selectionInput as HTMLInputElement;
+    const type = grid?.isMultiSelect ? "checkbox" : "radio";
+    if (selectionInput.type !== type) {
+      selectionInput.type = type;
+    }
 
-      this.prepend(cell);
+    const selectionCell = this.#selectionCell as UseGridCell;
+    this.#attributes.set(selectionCell, { [SELECTION_CELL_ATTRIBUTE]: "", mode: "action" });
+    this.#attributes.set(selectionInput, { tabindex: "-1" });
+
+    if (this.firstElementChild !== selectionCell) {
+      this.prepend(selectionCell);
     }
 
     this.#syncSelectorCell();
   }
 
   #syncSelectorCell() {
-    const cell = this.#selectorCell;
+    const cell = this.#selectionCell;
     const grid = this.closest("use-grid");
-    const input = cell?.querySelector<HTMLInputElement>("input");
+    const input = this.#selectionInput;
     if (!cell || !grid || !input) {
       return;
     }
 
     if (this.closest("use-gridhead")) {
       if (grid.isMultiSelect) {
-        input.setAttribute("aria-label", this.string("selectAllRows"));
-        setAriaFlag(input, "aria-disabled", grid.disabled);
-        setAriaFlag(input, "aria-readonly", !grid.disabled && grid.readonly);
+        input.disabled = false;
+        input.style.visibility = "";
+        this.#attributes.set(input, {
+          "aria-label": this.string("selectAllRows"),
+          "aria-hidden": null,
+          "aria-disabled": grid.disabled ? "true" : null,
+          "aria-readonly": !grid.disabled && grid.readonly ? "true" : null,
+        });
       } else {
         // Radio selection has no "select all"; this input is an inert, hidden spacer whose only
         // job is to size the header cell to match the radio column below it.
         input.disabled = true;
-        input.setAttribute("aria-hidden", "true");
         input.style.visibility = "hidden";
+        this.#attributes.set(input, {
+          "aria-label": null,
+          "aria-hidden": "true",
+          "aria-disabled": null,
+          "aria-readonly": null,
+        });
       }
       return;
     }
@@ -145,31 +202,57 @@ export class UseGridRow extends LocalizedElement(UseLocaleElement, strings) {
     }
 
     const labelCell = Array.from(this.querySelectorAll<HTMLElement>("use-gridcell")).find(
-      (candidate) => !candidate.hasAttribute(SELECTION_CELL_ATTRIBUTE),
+      (candidate) => candidate !== cell,
     );
     const label = labelCell?.textContent?.trim();
-    if (label) {
-      input.setAttribute("aria-label", this.string("selectRow", { label }));
-    } else {
-      const index = Array.from(grid.querySelectorAll("use-gridbody use-gridrow")).indexOf(this);
-      input.setAttribute("aria-label", this.string("selectRowNumber", { index: index + 1 }));
-    }
-
     const disabled = grid.isRowDisabled(this) || grid.disabled;
     const readonly = !disabled && (this.readonly || grid.readonly);
-    setAriaFlag(input, "aria-disabled", disabled);
-    setAriaFlag(input, "aria-readonly", readonly);
+    const index = Array.from(grid.querySelectorAll("use-gridbody use-gridrow")).indexOf(this);
+
+    this.#attributes.set(input, {
+      "aria-label": label
+        ? this.string("selectRow", { label })
+        : this.string("selectRowNumber", { index: index + 1 }),
+      "aria-disabled": disabled ? "true" : null,
+      "aria-readonly": readonly ? "true" : null,
+    });
 
     if (input.checked !== this.selected) {
       input.checked = this.selected;
     }
   }
 
+  #handleSlotChange() {
+    this.reconcileSelectorCell();
+    this.closest("use-grid")?.rowContentChanged();
+  }
+
+  #indicatorClones = new IndicatorClones();
+
+  #indicator(indicator: "selected" | "deselected") {
+    const grid = this.closest("use-grid");
+
+    if (!grid || this.closest("use-gridhead") || grid.injectsSelectionColumn) {
+      return nothing;
+    }
+
+    return (
+      this.#indicatorClones.for(grid.indicatorSource(indicator)) ??
+      html`<span part="${indicator}-indicator-default" aria-hidden="true"
+        >${indicator === "selected" ? "✔" : "\u00a0"}</span
+      >`
+    );
+  }
+
   render() {
     return html`
-      <slot name="selected-indicator" part="selected-indicator"></slot>
-      <slot name="deselected-indicator" part="deselected-indicator"></slot>
-      <slot></slot>
+      <slot name="selected-indicator" part="selected-indicator"
+        >${this.#indicator("selected")}</slot
+      >
+      <slot name="deselected-indicator" part="deselected-indicator"
+        >${this.#indicator("deselected")}</slot
+      >
+      <slot @slotchange=${this.#handleSlotChange}></slot>
     `;
   }
 
@@ -180,7 +263,7 @@ export class UseGridRow extends LocalizedElement(UseLocaleElement, strings) {
     :host(:is([disabled], [aria-disabled="true"])) {
       opacity: 0.5;
     }
-    :host-context(:is(use-grid[selectmode="none"]))
+    :host-context(use-grid:is(:not([selectmode]), [selectmode="none"]))
       :is([part="deselected-indicator"], [part="selected-indicator"]) {
       display: none;
     }
@@ -204,10 +287,10 @@ export class UseGridRow extends LocalizedElement(UseLocaleElement, strings) {
       visibility: hidden;
       display: none;
     }
-    /* When the selection control column is present (the row sets this attribute on itself while it
+    /* When the selection control column is present (the row's selection-column state while it
        holds a selection cell), the checkbox/radio is the indicator — collapse the built-in
        indicator slots so an empty 1lh box doesn't render as a ghost column beside the control. */
-    :host([data-usewc-selection-column])
+    :host(:state(selection-column))
       :is([part="deselected-indicator"], [part="selected-indicator"]) {
       display: none;
     }

@@ -1,7 +1,7 @@
-import { FocusableElement, getTabIndex, tabbable } from "tabbable";
+import { FocusableElement, tabbable } from "tabbable";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
 
-const INITIAL_TABINDEX_ATTR = "data-usewc-focusgroup-tabindex";
-const INITIAL_TABINDEX_VALUE = "initial";
+const rovingOwners = new WeakMap<Element, LightDomAttributesController>();
 
 function isUseFocusgroup(element: HTMLElement): element is UseFocusgroup {
   return element instanceof UseFocusgroup;
@@ -63,6 +63,7 @@ export class UseFocusgroup extends HTMLElement {
   #wrap: boolean = true;
   #parent: HTMLElement | null | undefined = null;
   #nested: boolean = false;
+  #attributes = new LightDomAttributesController(null);
 
   constructor() {
     super();
@@ -81,6 +82,7 @@ export class UseFocusgroup extends HTMLElement {
 
   disconnectedCallback() {
     this.#unwatchMutations();
+    this.#restoreTabbables();
   }
 
   #initializeFeatures() {
@@ -235,12 +237,7 @@ export class UseFocusgroup extends HTMLElement {
       });
 
       if (!isUseFocusgroup(element)) {
-        const tabindex = element.getAttribute(INITIAL_TABINDEX_ATTR);
-        if (tabindex === INITIAL_TABINDEX_VALUE) {
-          element.removeAttribute("tabindex");
-        } else if (tabindex) {
-          element.setAttribute("tabindex", tabindex);
-        }
+        rovingOwners.get(element)?.release(element);
       }
     }
   }
@@ -250,8 +247,8 @@ export class UseFocusgroup extends HTMLElement {
       return;
     }
 
-    if (!isUseFocusgroup(element) && element.getAttribute(INITIAL_TABINDEX_ATTR)) {
-      element.setAttribute("tabindex", "-1");
+    if (!isUseFocusgroup(element)) {
+      rovingOwners.get(element)?.set(element, { tabindex: "-1" });
     }
   }
 
@@ -276,18 +273,6 @@ export class UseFocusgroup extends HTMLElement {
       // @ts-expect-error - `getRootNode` doesn't return an object with `host` but it works in the browser
       return node.getRootNode()?.host ?? node;
     });
-  }
-
-  #getTabIndex(element: HTMLElement) {
-    if (element.shadowRoot?.delegatesFocus && element.getAttribute("tabindex") === null) {
-      return "0";
-    }
-
-    if (element.getAttribute("tabindex") === null) {
-      return INITIAL_TABINDEX_VALUE;
-    }
-
-    return String(getTabIndex(element));
   }
 
   #initializeTabbables(restore = false) {
@@ -320,15 +305,13 @@ export class UseFocusgroup extends HTMLElement {
   }
 
   #restoreTabbables() {
-    this.#tabbables.forEach((element) => {
-      const tabindex = element.getAttribute(INITIAL_TABINDEX_ATTR);
-      if (tabindex === INITIAL_TABINDEX_VALUE) {
-        element.removeAttribute("tabindex");
-      } else if (tabindex) {
-        element.setAttribute("tabindex", tabindex);
+    for (const element of this.#tabbables) {
+      if (rovingOwners.get(element) === this.#attributes) {
+        rovingOwners.delete(element);
       }
-      element.removeAttribute(INITIAL_TABINDEX_ATTR);
-    });
+    }
+
+    this.#attributes.releaseAll();
   }
 
   #enableRovingFocus() {
@@ -342,8 +325,8 @@ export class UseFocusgroup extends HTMLElement {
         return;
       }
 
-      if (!element.hasAttribute(INITIAL_TABINDEX_ATTR)) {
-        element.setAttribute(INITIAL_TABINDEX_ATTR, this.#getTabIndex(element));
+      if (!rovingOwners.has(element)) {
+        rovingOwners.set(element, this.#attributes);
       }
 
       if (this.#noMemory || (index === 0 && !this.focusedElement)) {
@@ -351,7 +334,7 @@ export class UseFocusgroup extends HTMLElement {
       }
 
       if ((this.#nested && !this.#promoted) || index > 0) {
-        element.setAttribute("tabindex", "-1");
+        rovingOwners.get(element)?.set(element, { tabindex: "-1" });
       }
     });
   }

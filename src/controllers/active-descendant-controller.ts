@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import { LightDomAttributesController } from "./light-dom-attributes-controller";
 
 const UNAVAILABLE_OPTION_SELECTOR = `:is([hidden], [inert], [disabled], [aria-disabled="true"], [aria-hidden="true"])`;
 
@@ -52,10 +53,10 @@ function isAvailableByDefault(option: HTMLElement) {
  * It does not choose, filter or select anything. The element using it decides what Enter, Space,
  * Escape and typing do, reading `activeOption` to find the option the user is on.
  *
- * The focus owner and the options should be in the same tree, since `aria-activedescendant` is an
- * id reference. When they aren't, such as a listbox in a shadow root with slotted options, the
- * controller sets `ariaActiveDescendantElement` instead, which can point from a shadow root out to
- * its host's light DOM.
+ * The focus owner points at the active option with `ariaActiveDescendantElement`, so options need
+ * no ids, and it can point from a shadow root out to its host's light DOM. The reference and
+ * `data-active` are kept through `LightDomAttributesController`, so a morph or re-render that
+ * strips them from the author's nodes doesn't lose the active option.
  *
  * Lit elements pass themselves as the host and the controller connects and disconnects with
  * them. Anything else, including plain scripts, calls `connect()` and `disconnect()` itself:
@@ -75,6 +76,7 @@ export class ActiveDescendantController implements ReactiveController {
     Pick<ActiveDescendantOptions, "onActiveChange">;
   #activeOption: HTMLElement | null = null;
   #connected = false;
+  #attributes = new LightDomAttributesController(null);
 
   constructor(host: ReactiveControllerHost | null, options: ActiveDescendantOptions) {
     this.#options = {
@@ -102,6 +104,11 @@ export class ActiveDescendantController implements ReactiveController {
     this.#connected = true;
     this.#options.focusOwner.addEventListener("keydown", this.#handleKeyDown);
     this.#options.container.addEventListener("pointermove", this.#handlePointerMove);
+
+    if (this.#activeOption) {
+      this.#markActive(this.#activeOption, true);
+      this.#pointFocusOwnerAt(this.#activeOption);
+    }
   }
 
   disconnect() {
@@ -112,6 +119,7 @@ export class ActiveDescendantController implements ReactiveController {
     this.#connected = false;
     this.#options.focusOwner.removeEventListener("keydown", this.#handleKeyDown);
     this.#options.container.removeEventListener("pointermove", this.#handlePointerMove);
+    this.#attributes.releaseAll();
   }
 
   /** Every option that can be activated right now, in order. */
@@ -203,24 +211,21 @@ export class ActiveDescendantController implements ReactiveController {
   #markActive(option: ActivatableOption, value: boolean) {
     if (typeof option.setActive === "function") {
       option.setActive(value);
+    } else if (value) {
+      this.#attributes.set(option, { "data-active": "" });
     } else {
-      option.toggleAttribute("data-active", value);
+      this.#attributes.release(option);
     }
   }
 
   #pointFocusOwnerAt(option: HTMLElement | null) {
     const focusOwner = this.#options.focusOwner;
 
-    if (!option) {
-      focusOwner.ariaActiveDescendantElement = null;
-      focusOwner.removeAttribute("aria-activedescendant");
-      return;
-    }
-
-    if (option.id && option.getRootNode() === focusOwner.getRootNode()) {
-      focusOwner.setAttribute("aria-activedescendant", option.id);
+    if (option) {
+      this.#attributes.setReferences(focusOwner, { ariaActiveDescendantElement: option });
     } else {
-      focusOwner.ariaActiveDescendantElement = option;
+      this.#attributes.release(focusOwner);
+      focusOwner.ariaActiveDescendantElement = null;
     }
   }
 

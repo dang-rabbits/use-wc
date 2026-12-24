@@ -4,7 +4,7 @@ import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-lo
 import { getDayNames, getLocaleFirstDay, getMonthNames } from "../../utils/date-time-aria-labels";
 import { map } from "lit/directives/map.js";
 import { tabbable } from "tabbable";
-import getTabIndex, { INITIAL_TABINDEX_VALUE } from "../../utils/get-tabindex";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
 import { InlineDirectionElement } from "../../utils/inline-direction-element";
 import { keyed } from "lit/directives/keyed.js";
 
@@ -13,8 +13,6 @@ import { LocaleDigitsElement } from "../../utils/locale-digits-element";
 import strings from "./use-calendar.strings.json";
 
 import "../use-calendarday/use-calendarday";
-
-const INITIAL_TABINDEX_ATTR = "data-usewc-calendar-tabindex";
 
 type LitHtml = typeof html;
 
@@ -159,6 +157,7 @@ export class UseCalendarBase extends InlineDirectionElement(
   #endDate = null as Date | null;
 
   #activeDate = new Date(this.year, this.month - 1, 1);
+  #focusWithin = false;
 
   #pickerMode: "days" | "picker" = "days";
   #pickerHeight: number | null = null;
@@ -197,6 +196,10 @@ export class UseCalendarBase extends InlineDirectionElement(
 
     this.addEventListener("keydown", this.#handlePickerKeyDown);
     this.addEventListener("focusout", this.#handlePickerFocusOut);
+
+    if (this.hasUpdated) {
+      this.#initializeTabbables();
+    }
   }
 
   disconnectedCallback() {
@@ -372,15 +375,20 @@ export class UseCalendarBase extends InlineDirectionElement(
   }
 
   #focusableElements = new Map<string, HTMLElement[]>();
+  #tabbableAttributes = new LightDomAttributesController(this);
 
   #initializeTabbables() {
     this.#focusableElements.clear();
+    this.#tabbableAttributes.releaseAll();
 
     tabbable(this)
       .concat(tabbable(this.gridBody))
       .forEach((el) => {
-        el.setAttribute(INITIAL_TABINDEX_ATTR, getTabIndex(el));
-        el.tabIndex = -1;
+        if (this.contains(el)) {
+          this.#tabbableAttributes.set(el, { tabindex: "-1" });
+        } else {
+          el.tabIndex = -1;
+        }
         const date = this.#getTargetCellDate(el as HTMLElement);
 
         if (!date) return;
@@ -393,6 +401,20 @@ export class UseCalendarBase extends InlineDirectionElement(
       });
   }
 
+  #removeTabbablesExcept(focusedDate?: string) {
+    for (const [date, elements] of this.#focusableElements) {
+      if (date === focusedDate) {
+        continue;
+      }
+
+      elements
+        .filter((element) => this.contains(element))
+        .forEach((element) => {
+          this.#tabbableAttributes.set(element, { tabindex: "-1" });
+        });
+    }
+  }
+
   #handleCellFocusIn(event: HTMLElementEventMap["focusin"]) {
     const target = event.currentTarget as HTMLElement;
     const date = target.getAttribute("data-usewc-date");
@@ -402,14 +424,7 @@ export class UseCalendarBase extends InlineDirectionElement(
     if (!focusableElements) return;
 
     focusableElements.forEach((el) => {
-      const tabindex = el.getAttribute(INITIAL_TABINDEX_ATTR);
-
-      if (tabindex === INITIAL_TABINDEX_VALUE) {
-        el.removeAttribute("tabindex");
-      } else if (tabindex) {
-        el.setAttribute("tabindex", tabindex);
-      }
-      el.removeAttribute(INITIAL_TABINDEX_ATTR);
+      this.#tabbableAttributes.release(el);
     });
   }
 
@@ -420,18 +435,15 @@ export class UseCalendarBase extends InlineDirectionElement(
     const focusableElements = this.#focusableElements.get(date || "");
 
     if (!date || !focusableElements || focusableElements.includes(relatedTarget)) {
-      if (currentTarget.contains(relatedTarget)) {
-        currentTarget.setAttribute("tabindex", "-1");
-      }
-
       return;
     }
 
     if (this.contains(relatedTarget) || this.gridBody.contains(relatedTarget)) {
-      focusableElements.forEach((el) => {
-        el.setAttribute(INITIAL_TABINDEX_ATTR, getTabIndex(el));
-        el.tabIndex = -1;
-      });
+      focusableElements
+        .filter((element) => this.contains(element))
+        .forEach((element) => {
+          this.#tabbableAttributes.set(element, { tabindex: "-1" });
+        });
     }
   }
 
@@ -483,9 +495,8 @@ export class UseCalendarBase extends InlineDirectionElement(
         aria-disabled=${disabled ? "true" : "false"}
         aria-selected=${this.selected.includes(date) ? "true" : "false"}
         role="gridcell"
-        data-usewc-day=${day}
         data-usewc-date=${date}
-        tabindex=${this.navigationEnabled ? "-1" : undefined}
+        tabindex=${this.navigationEnabled ? this.#dayTabIndex(date) : undefined}
         aria-rowindex="${rowIndex}"
         aria-colindex="${columnIndex}"
       >
@@ -570,10 +581,24 @@ export class UseCalendarBase extends InlineDirectionElement(
     );
   }
 
+  #dayTabIndex(date: string) {
+    return this.#focusWithin && date === this.#activeDateString ? "0" : "-1";
+  }
+
+  #setFocusWithin(focusWithin: boolean) {
+    this.#focusWithin = focusWithin;
+    this.requestUpdate();
+  }
+
+  #cellDay(cell: HTMLElement | null) {
+    const date = cell?.getAttribute("data-usewc-date");
+    return (date && this.#parseDate(date)?.getDate()) || 1;
+  }
+
   #mouseDownTarget = null as HTMLElement | null;
   #handleMouseDown(event: MouseEvent) {
     this.#mouseDownTarget = this.#getTargetCell(event.target as HTMLElement);
-    this.#activeDate.setDate(Number(this.#mouseDownTarget?.getAttribute("data-usewc-day")) || 1);
+    this.#activeDate.setDate(this.#cellDay(this.#mouseDownTarget));
   }
 
   #getTargetCellDate(target?: HTMLElement) {
@@ -598,19 +623,17 @@ export class UseCalendarBase extends InlineDirectionElement(
       this.handleDayClick(day.getAttribute("data-usewc-date") || "");
 
       if (this.navigationEnabled) {
-        this.#activeDate.setDate(Number(day.getAttribute("data-usewc-day")) || 1);
-        this.gridBody.setAttribute("tabindex", "-1");
+        this.#activeDate.setDate(this.#cellDay(day));
+        this.#setFocusWithin(true);
       }
     }
   }
 
   #handleFocusIn(event: HTMLElementEventMap["focusin"]) {
     const target = event.target as HTMLElement | null;
-    const cell = this.shadowRoot?.querySelector(
-      `[data-usewc-date="${this.#activeDateString}"]`,
-    ) as HTMLElement;
 
-    this.gridBody.setAttribute("tabindex", "-1");
+    this.#setFocusWithin(true);
+    this.#removeTabbablesExcept(this.#getTargetCellDate(target ?? undefined));
 
     if (event.target === this.gridBody) {
       this.#focusOnDate(this.year, this.month, this.#activeDate.getDate());
@@ -619,7 +642,6 @@ export class UseCalendarBase extends InlineDirectionElement(
     }
 
     if (this.contains(target)) {
-      cell?.setAttribute("tabindex", "0");
       this.onActiveDateChanged(this.#activeDateString);
     }
   }
@@ -629,12 +651,7 @@ export class UseCalendarBase extends InlineDirectionElement(
       return;
     }
 
-    this.gridBody.querySelectorAll("[data-usewc-day]").forEach((el) => {
-      el.setAttribute("tabindex", "-1");
-    });
-
-    this.gridBody.setAttribute("tabindex", "0");
-
+    this.#setFocusWithin(false);
     this.onGridFocusOut();
   }
 
@@ -994,7 +1011,7 @@ export class UseCalendarBase extends InlineDirectionElement(
                 <div
                   part="grid-body"
                   role="rowgroup"
-                  tabindex=${this.navigationEnabled ? "0" : undefined}
+                  tabindex=${this.navigationEnabled ? (this.#focusWithin ? "-1" : "0") : undefined}
                   @focusin=${this.navigationEnabled ? this.#handleFocusIn : undefined}
                   @focusout=${this.navigationEnabled ? this.#handleFocusOut : undefined}
                   @mousedown=${this.navigationEnabled ? this.#handleMouseDown : undefined}

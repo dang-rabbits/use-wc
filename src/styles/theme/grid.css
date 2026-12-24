@@ -130,7 +130,7 @@
 
     /* A short vertical rule between column headers — a centred ::before rather than a
        border-inline-start so it can sit shorter than the cell rather than spanning it. */
-    use-gridhead use-gridcell[role="columnheader"] {
+    use-gridhead use-gridcell {
       position: relative;
       /* A header with no label has no line box, so its own height (and the divider's `%`
          height off it) would otherwise collapse to just the cell's own block padding —
@@ -142,7 +142,7 @@
         all: revert-layer;
       }
 
-      & + use-gridcell[role="columnheader"]::before {
+      & + use-gridcell::before {
         content: "";
         position: absolute;
         inset-inline-start: 0;
@@ -153,7 +153,7 @@
         background: var(--usewc-color-grid-border);
       }
 
-      use-theme-escape & + use-gridcell[role="columnheader"]::before {
+      use-theme-escape & + use-gridcell::before {
         all: revert-layer;
       }
     }
@@ -165,14 +165,14 @@
        checkbox/radio. */
     use-gridhead
       use-gridcell:is([data-usewc-selection-cell], :has(> input:is([type="checkbox"], [type="radio"])))
-      + use-gridcell[role="columnheader"]::before {
+      + use-gridcell::before {
       content: none;
     }
 
     use-theme-escape
       use-gridhead
       use-gridcell:is([data-usewc-selection-cell], :has(> input:is([type="checkbox"], [type="radio"])))
-      + use-gridcell[role="columnheader"]::before {
+      + use-gridcell::before {
       all: revert-layer;
     }
 
@@ -201,7 +201,7 @@
        which doesn't hold once a second control joins it. The cell becomes their flex row; its own
        padding moves onto `.control` below so its hover band fills exactly its own clickable area,
        and what's left on the cell becomes the gap held clear of the divider beside it. */
-    use-gridhead use-gridcell[role="columnheader"]:has(> .control) {
+    use-gridhead use-gridcell:has(> .control) {
       display: flex;
       align-items: center;
       gap: var(--usewc-layout-grid-header-control-gap);
@@ -218,7 +218,7 @@
        row, the same as a plain text label would — a further control alongside it (a filter/menu
        icon, say) is a plain themed button instead, not `.control`, so it keeps its own natural
        size and chrome rather than stretching or reading as header text itself. */
-    use-gridhead use-gridcell[role="columnheader"] > .control {
+    use-gridhead use-gridcell > .control {
       all: unset;
       box-sizing: border-box;
       display: inline-flex;
@@ -255,9 +255,7 @@
        `aria-sort="ascending"/"descending"` on the header cell paints one, so a plain sortable
        column (no sort applied yet, or `aria-sort="none"`) stays glyph-free rather than reserving
        dead space for it. */
-    use-gridhead
-      use-gridcell[role="columnheader"]:is([aria-sort="ascending"], [aria-sort="descending"])
-      > .control::after {
+    use-gridhead use-gridcell:is([aria-sort="ascending"], [aria-sort="descending"]) > .control::after {
       content: "";
       display: inline-block;
       flex: none;
@@ -270,18 +268,15 @@
       mask-position: center;
     }
 
-    use-theme-escape
-      use-gridhead
-      use-gridcell[role="columnheader"]:is([aria-sort="ascending"], [aria-sort="descending"])
-      > .control::after {
+    use-theme-escape use-gridhead use-gridcell:is([aria-sort="ascending"], [aria-sort="descending"]) > .control::after {
       all: revert-layer;
     }
 
-    use-gridhead use-gridcell[role="columnheader"][aria-sort="ascending"] > .control::after {
+    use-gridhead use-gridcell[aria-sort="ascending"] > .control::after {
       mask-image: var(--usewc-effect-grid-sort-indicator-ascending-mask-image);
     }
 
-    use-gridhead use-gridcell[role="columnheader"][aria-sort="descending"] > .control::after {
+    use-gridhead use-gridcell[aria-sort="descending"] > .control::after {
       mask-image: var(--usewc-effect-grid-sort-indicator-descending-mask-image);
     }
 
@@ -309,9 +304,9 @@
        1lh size, so `align-self` centres the slot in the row, and flexing whichever slot is
        showing centres the masked glyph inside it (no inline-block `vertical-align` guesswork).
        The `[selected]` / `:not([selected])` split keeps the hidden slot on the shadow's
-       `display: none`; the `:not([selectmode="none"])` guard keeps a selection-less grid blank, and
-       `use-gridrow:not([data-usewc-selection-column])` (an attribute the row sets on itself while
-       it holds a checkbox/radio cell) keeps it blank when that control is the indicator —
+       `display: none`; the `[selectmode]:not([selectmode="none"])` guard keeps a selection-less grid blank, and
+       `use-gridrow:not(:state(selection-column))` (a state the row holds while it holds a
+       checkbox/radio cell) keeps it blank when that control is the indicator —
        otherwise the empty 1lh slot renders as a ghost column left of the control.
 
        The leading gutter matches the injected checkbox/radio cell's inline padding, so the ✔ glyph
@@ -322,9 +317,10 @@
       margin-inline-start: var(--usewc-layout-grid-selector-cell-padding-inline);
     }
 
-    &:not([selectmode="none"]) use-gridrow:not([data-usewc-selection-column])[selected]::part(selected-indicator),
-    &:not([selectmode="none"])
-      use-gridrow:not([data-usewc-selection-column]):not([selected])::part(deselected-indicator) {
+    &[selectmode]:not([selectmode="none"])
+      use-gridrow:not(:state(selection-column))[selected]::part(selected-indicator),
+    &[selectmode]:not([selectmode="none"])
+      use-gridrow:not(:state(selection-column)):not([selected])::part(deselected-indicator) {
       display: flex;
       align-items: center;
       justify-content: center;
@@ -332,11 +328,11 @@
 
     /* Swap the built-in ✔ / blank glyphs for the same masked checkmark shape use-option and
        use-treeitem render, so a theme recolours or reshapes every selection indicator from one
-       set of tokens. use-grid clones its default indicator spans into each body row as light-DOM
-       children carrying `part="selected-indicator-default"` / `-deselected-indicator-default`;
-       a custom indicator slotted by the author has no such part, so this never clobbers it. */
-    use-gridrow > [part~="selected-indicator-default"],
-    use-gridrow > [part~="deselected-indicator-default"] {
+       set of tokens. Each body row renders its default indicator spans in its shadow root as
+       `part(selected-indicator-default)` / `part(deselected-indicator-default)`; a custom
+       indicator slotted by the author has no such part, so this never clobbers it. */
+    use-gridrow::part(selected-indicator-default),
+    use-gridrow::part(deselected-indicator-default) {
       display: inline-block;
       overflow: hidden;
       white-space: nowrap;
@@ -346,18 +342,19 @@
       mask-size: contain;
       mask-repeat: no-repeat;
       mask-position: center;
-
-      use-theme-escape & {
-        all: revert-layer;
-      }
     }
 
-    use-gridrow > [part~="selected-indicator-default"] {
+    use-theme-escape & use-gridrow::part(selected-indicator-default),
+    use-theme-escape & use-gridrow::part(deselected-indicator-default) {
+      all: revert-layer;
+    }
+
+    use-gridrow::part(selected-indicator-default) {
       background-color: var(--usewc-effect-selected-indicator-color, currentColor);
       mask-image: var(--usewc-effect-selected-indicator-mask-image, none);
     }
 
-    use-gridrow > [part~="deselected-indicator-default"] {
+    use-gridrow::part(deselected-indicator-default) {
       background-color: var(--usewc-effect-deselected-indicator-color, transparent);
       mask-image: var(--usewc-effect-deselected-indicator-mask-image, none);
     }
@@ -397,7 +394,7 @@
   /* Whole-row hover band applies where a row click actually selects — `selectmode` is on and
      `selectwith` still includes the row gesture (absent attribute means the default, `row`). A
      disabled row (the `disabled` prop, or a bare `aria-disabled="true"`) never gets it. */
-  use-grid:not(.chips, .list):not([selectmode="none"]):is(:not([selectwith]), [selectwith~="row"])
+  use-grid:not(.chips, .list)[selectmode]:not([selectmode="none"]):is(:not([selectwith]), [selectwith~="row"])
     use-gridbody
     use-gridrow:not([disabled], [aria-disabled="true"]):hover,
   /* ...and also where the row carries a selection control (injected column or a hand-placed
@@ -436,7 +433,7 @@
   }
 
   /* Cursor for a selectable, non-disabled row body. */
-  use-grid:not(.chips, .list):not([selectmode="none"]):is(:not([selectwith]), [selectwith~="row"])
+  use-grid:not(.chips, .list)[selectmode]:not([selectmode="none"]):is(:not([selectwith]), [selectwith~="row"])
     use-gridbody
     use-gridrow:not([disabled], [aria-disabled="true"]) {
     cursor: default;

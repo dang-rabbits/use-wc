@@ -1,7 +1,8 @@
 import type { CSSResultGroup, LitElement, PropertyValues } from "lit";
 import { property } from "lit/decorators.js";
-import { AnchorController } from "./anchor-controller";
+import { AnchorController } from "../controllers/anchor-controller";
 import { anchorPositioningStyles } from "./anchor-positioning-styles";
+import { defaultedProperty } from "./defaulted-property";
 
 type Constructor<Instance> = new (...args: any[]) => Instance;
 
@@ -65,8 +66,8 @@ export function AnchoredPopoverElement<Base extends Constructor<LitElement>>(
     @property({ type: String, reflect: true })
     anchortarget?: string;
 
-    @property({ type: String, reflect: true })
-    anchoralign: string = "end start";
+    @defaultedProperty("end start")
+    declare anchoralign: string;
 
     static get observedAttributes(): string[] {
       const inherited = Reflect.get(superClass, "observedAttributes", this) as string[];

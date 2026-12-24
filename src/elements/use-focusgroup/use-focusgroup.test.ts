@@ -7,6 +7,8 @@ import "./use-focusgroup";
 import "../use-menu/use-menu";
 import "../use-caret/use-caret";
 import { UseMenu } from "../use-menu/use-menu";
+import { UseFocusgroup } from "./use-focusgroup";
+import { morph, removeAttributes } from "../../utils/morph-test-helpers";
 
 function waitForOpenState(menu: UseMenu, expected: boolean) {
   return new Promise<void>((resolve, reject) => {
@@ -106,7 +108,7 @@ describe("use-focusgroup", () => {
     it("leaves the menu items out of the roving set", async () => {
       const { items } = await renderToolbar();
 
-      expect(items.some((item) => item.hasAttribute("data-usewc-focusgroup-tabindex"))).toBe(false);
+      expect(items.map((item) => item.getAttribute("tabindex"))).toEqual(["0", "-1", "-1"]);
     });
 
     it("resumes navigation from the trigger after Escape closes the menu", async () => {
@@ -209,6 +211,69 @@ describe("use-focusgroup", () => {
       await userEvent.keyboard("{ArrowRight}");
 
       expect(document.activeElement).toBe(document.getElementById("after"));
+    });
+  });
+
+  describe("morphing", () => {
+    const markup = `<use-focusgroup features="inline">
+      <button type="button" id="morph-first">first</button>
+      <button type="button" id="morph-second">second</button>
+      <button type="button" id="morph-third">third</button>
+    </use-focusgroup>`;
+
+    async function renderMorphable() {
+      const container = document.createElement("div");
+      container.innerHTML = `<button type="button" id="morph-before">before</button>${markup}<button type="button" id="morph-after">after</button>`;
+      document.body.append(container);
+      await settle();
+
+      const focusgroup = container.querySelector("use-focusgroup") as UseFocusgroup;
+      const [before, first, second, third, after] = [
+        "morph-before",
+        "morph-first",
+        "morph-second",
+        "morph-third",
+        "morph-after",
+      ].map((id) => document.getElementById(id) as HTMLButtonElement);
+
+      return { container, focusgroup, before, first, second, third, after };
+    }
+
+    it("keeps one tab stop when a morph strips the tabindex it wrote", async () => {
+      const { container, focusgroup, before, first, after } = await renderMorphable();
+
+      morph(focusgroup, markup);
+      await settle();
+
+      before.focus();
+      await userEvent.keyboard("{Tab}");
+      expect(document.activeElement).toBe(first);
+      await userEvent.keyboard("{Tab}");
+      expect(document.activeElement).toBe(after);
+      container.remove();
+    });
+
+    it("still moves with arrow keys and returns to the last item after a morph", async () => {
+      const { container, focusgroup, before, first, second, third, after } =
+        await renderMorphable();
+
+      first.focus();
+      await userEvent.keyboard("{ArrowRight}");
+      expect(document.activeElement).toBe(second);
+
+      removeAttributes([first, second, third], ["tabindex"]);
+      await settle();
+
+      await userEvent.keyboard("{ArrowRight}");
+      expect(document.activeElement).toBe(third);
+      await userEvent.keyboard("{Tab}");
+      expect(document.activeElement).toBe(after);
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+      expect(document.activeElement).toBe(third);
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+      expect(document.activeElement).toBe(before);
+      expect(focusgroup.focusedElement).toBe(third);
+      container.remove();
     });
   });
 });

@@ -1,24 +1,29 @@
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators.js";
-import createId from "../../utils/create-id";
+import { customElement } from "lit/decorators.js";
 import { AnchoredPopoverElement } from "../../utils/anchored-popover-element";
-import { ActiveDescendantController } from "../../utils/active-descendant-controller";
+import { ActiveDescendantController } from "../../controllers/active-descendant-controller";
+import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
+import { defaultedProperty } from "../../utils/defaulted-property";
 import type { UseOption } from "../use-option/use-option";
 
 /**
  * A styleable `<datalist>`: a listbox of `use-option` elements attached to an `<input>`, which
- * keeps focus the whole time while `aria-activedescendant` on it names the option the user is on.
+ * keeps focus the whole time while its `ariaActiveDescendantElement` names the option the user is
+ * on.
  * Together they make an editable combobox.
  *
  * Point the input's `list` attribute at the datalist's id, the same way an input names a native
  * `<datalist>`, or place the datalist directly after the input. Browsers only show their own
  * suggestions for a native `<datalist>`, so `list` pointing at a `use-datalist` shows nothing
  * extra. The input
- * gets `role="combobox"`, `aria-autocomplete="list"`, `aria-controls`, `aria-expanded` and
- * `autocomplete="off"`, keeping any of those it already sets.
+ * gets `role="combobox"`, `aria-autocomplete="list"`, `aria-controls` (through
+ * `ariaControlsElements`, so the datalist needs no id), `aria-expanded` and `autocomplete="off"`,
+ * keeping any of those it already sets, and writing them again if a morph or re-render strips
+ * them.
  *
- * The datalist gets `tabindex="-1"` unless the page sets its own, so a list that scrolls doesn't
- * become a tab stop of its own: Tab from the input moves on to the next control.
+ * The datalist is a `listbox` through `ElementInternals`, and gets `tabindex="-1"` unless the page
+ * sets its own, so a list that scrolls doesn't become a tab stop of its own: Tab from the input
+ * moves on to the next control.
  *
  * The input is found once, when the datalist connects, so it must already be in the document by
  * then, the same as `use-menu`'s `[popovertarget]` buttons.
@@ -109,13 +114,13 @@ import type { UseOption } from "../use-option/use-option";
  */
 @customElement("use-datalist")
 export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-datalist") {
-  @property({ reflect: true })
-  fill: "value" | "label" | "none" | "clear" = "value";
+  @defaultedProperty("value")
+  declare fill: "value" | "label" | "none" | "clear";
 
   /** The input this datalist is attached to. */
   input: HTMLInputElement | null = null;
 
-  #id: string;
+  #attributes = new LightDomAttributesController(this);
   #navigation: ActiveDescendantController | null = null;
   #mutationObserver: MutationObserver;
   #wantsOpen = false;
@@ -124,7 +129,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
 
   constructor() {
     super();
-    this.#id = createId();
+    this.internals.role = "listbox";
     this.#mutationObserver = new MutationObserver(() => this.#handleOptionsChange());
   }
 
@@ -153,18 +158,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
 
   connectedCallback() {
     super.connectedCallback();
-
-    if (!this.id) {
-      this.id = this.#id;
-    }
-
-    if (!this.hasAttribute("role")) {
-      this.setAttribute("role", "listbox");
-    }
-
-    if (!this.hasAttribute("tabindex")) {
-      this.setAttribute("tabindex", "-1");
-    }
+    this.#setDefaultAttributes(this, { tabindex: "-1" });
 
     this.addEventListener("mousedown", this.#handleMouseDown);
     this.addEventListener("click", this.#handleClick);
@@ -208,7 +202,9 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
 
   #resolveInput(): HTMLInputElement | null {
     const root = this.getRootNode() as Document | ShadowRoot;
-    const listed = root.querySelector<HTMLInputElement>(`input[list="${CSS.escape(this.id)}"]`);
+    const listed = this.id
+      ? root.querySelector<HTMLInputElement>(`input[list="${CSS.escape(this.id)}"]`)
+      : null;
 
     if (listed) {
       return listed;
@@ -222,9 +218,13 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
     return this.input;
   }
 
-  #setDefaultAttribute(element: HTMLElement, name: string, value: string) {
-    if (!element.hasAttribute(name)) {
-      element.setAttribute(name, value);
+  #setDefaultAttributes(element: HTMLElement, defaults: Record<string, string>) {
+    const missing = Object.entries(defaults).filter(
+      ([name]) => this.#attributes.has(element, name) || !element.hasAttribute(name),
+    );
+
+    if (missing.length > 0) {
+      this.#attributes.set(element, Object.fromEntries(missing));
     }
   }
 
@@ -236,10 +236,12 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
       return;
     }
 
-    this.#setDefaultAttribute(input, "role", "combobox");
-    this.#setDefaultAttribute(input, "aria-autocomplete", "list");
-    this.#setDefaultAttribute(input, "autocomplete", "off");
-    input.setAttribute("aria-controls", this.id);
+    this.#setDefaultAttributes(input, {
+      role: "combobox",
+      "aria-autocomplete": "list",
+      autocomplete: "off",
+    });
+    this.#attributes.setReferences(input, { ariaControlsElements: [this] });
 
     input.addEventListener("keydown", this.#handleInputKeyDown);
     input.addEventListener("input", this.#handleInput);
@@ -272,7 +274,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
     this.input.removeEventListener("focusout", this.#handleInputFocusOut);
     this.input.removeEventListener("pointerdown", this.#handleInputPointerDown);
     this.input.removeEventListener("click", this.#handleInputClick);
-    this.input.removeAttribute("aria-activedescendant");
+    this.#attributes.release(this.input);
     this.input = null;
   }
 
@@ -290,7 +292,9 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
       }
     }
 
-    this.input?.setAttribute("aria-expanded", String(expanded));
+    if (this.input) {
+      this.#attributes.set(this.input, { "aria-expanded": String(expanded) });
+    }
 
     if (!this.#isPopover || !this.isConnected) {
       return;

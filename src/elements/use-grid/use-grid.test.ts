@@ -1,4 +1,5 @@
 import { afterEach, expect, describe, it } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-lit";
 import { html } from "lit";
 import "./index";
@@ -6,6 +7,13 @@ import { UseGrid } from "./use-grid";
 import { UseGridRow } from "./use-gridrow";
 import { UseGridCell } from "./use-gridcell";
 import { notifyStringsChange, setStringResolver } from "../../utils/strings";
+import { accessibilityInfo } from "../../utils/accessibility-test-helpers";
+import {
+  morph,
+  removeAttributes,
+  settle as settleMutations,
+  stripAttributes,
+} from "../../utils/morph-test-helpers";
 
 describe("use-grid", () => {
   function getGrid() {
@@ -58,14 +66,14 @@ describe("use-grid", () => {
       render(basicGrid());
       const grid = getGrid();
       await grid.updateComplete;
-      expect(grid.getAttribute("aria-rowcount")).toBe("3");
+      expect(grid.internals.ariaRowCount).toBe("3");
     });
 
     it("sets aria-colcount to number of columns", async () => {
       render(basicGrid());
       const grid = getGrid();
       await grid.updateComplete;
-      expect(grid.getAttribute("aria-colcount")).toBe("2");
+      expect(grid.internals.ariaColCount).toBe("2");
     });
 
     it("sets aria-rowindex on each row (1-based)", async () => {
@@ -73,9 +81,9 @@ describe("use-grid", () => {
       const grid = getGrid();
       await grid.updateComplete;
       const rows = getRows(grid);
-      expect(rows[0].getAttribute("aria-rowindex")).toBe("1");
-      expect(rows[1].getAttribute("aria-rowindex")).toBe("2");
-      expect(rows[2].getAttribute("aria-rowindex")).toBe("3");
+      expect(rows[0].gridRowIndex).toBe(1);
+      expect(rows[1].gridRowIndex).toBe(2);
+      expect(rows[2].gridRowIndex).toBe(3);
     });
 
     it("sets aria-colindex on each cell (1-based)", async () => {
@@ -84,8 +92,8 @@ describe("use-grid", () => {
       await grid.updateComplete;
       const firstRow = getRows(grid)[0];
       const cells = Array.from(firstRow.querySelectorAll("use-gridcell")) as UseGridCell[];
-      expect(cells[0].getAttribute("aria-colindex")).toBe("1");
-      expect(cells[1].getAttribute("aria-colindex")).toBe("2");
+      expect(cells[0].gridColumnIndex).toBe(1);
+      expect(cells[1].gridColumnIndex).toBe(2);
     });
 
     it("sets aria-multiselectable when selectmode is multiple", async () => {
@@ -99,7 +107,7 @@ describe("use-grid", () => {
       );
       const grid = getGrid();
       await grid.updateComplete;
-      expect(grid.getAttribute("aria-multiselectable")).toBe("true");
+      expect((await accessibilityInfo(grid)).properties.multiselectable).toBe(true);
     });
 
     it("does not set aria-multiselectable when selectmode is single", async () => {
@@ -112,7 +120,7 @@ describe("use-grid", () => {
       );
       const grid = getGrid();
       await grid.updateComplete;
-      expect(grid.getAttribute("aria-multiselectable")).toBeNull();
+      expect((await accessibilityInfo(grid)).properties.multiselectable).not.toBe(true);
     });
 
     it("sets aria-selected on rows when selectmode is not none", async () => {
@@ -126,7 +134,7 @@ describe("use-grid", () => {
       const grid = getGrid();
       await grid.updateComplete;
       const row = getBodyRows(grid)[0];
-      expect(row.getAttribute("aria-selected")).toBe("false");
+      expect((await accessibilityInfo(row)).properties.selected).toBe(false);
     });
 
     it("omits aria-selected when selectmode is none", async () => {
@@ -134,9 +142,9 @@ describe("use-grid", () => {
       const grid = getGrid();
       await grid.updateComplete;
       const rows = getBodyRows(grid);
-      rows.forEach((row) => {
-        expect(row.getAttribute("aria-selected")).toBeNull();
-      });
+      for (const row of rows) {
+        expect((await accessibilityInfo(row)).properties.selected).toBeUndefined();
+      }
     });
 
     it("sets aria-selected to true on a selected row", async () => {
@@ -151,7 +159,7 @@ describe("use-grid", () => {
       await grid.updateComplete;
       const row = getBodyRows(grid)[0];
       await row.updateComplete;
-      expect(row.getAttribute("aria-selected")).toBe("true");
+      expect((await accessibilityInfo(row)).properties.selected).toBe(true);
     });
   });
 
@@ -160,7 +168,7 @@ describe("use-grid", () => {
       render(basicGrid());
       const grid = getGrid();
       await grid.updateComplete;
-      expect(grid.getAttribute("role")).toBe("grid");
+      expect((await accessibilityInfo(grid)).role).toBe("grid");
     });
 
     it("assigns role=row to gridrow elements", async () => {
@@ -168,9 +176,9 @@ describe("use-grid", () => {
       const grid = getGrid();
       await grid.updateComplete;
       const rows = getRows(grid);
-      rows.forEach((row) => {
-        expect(row.getAttribute("role")).toBe("row");
-      });
+      for (const row of rows) {
+        expect((await accessibilityInfo(row)).role).toBe("row");
+      }
     });
 
     it("assigns role=columnheader to cells inside use-gridhead", async () => {
@@ -179,9 +187,9 @@ describe("use-grid", () => {
       await grid.updateComplete;
       const headerRow = grid.querySelector("use-gridhead use-gridrow")!;
       const headerCells = Array.from(headerRow.querySelectorAll("use-gridcell")) as UseGridCell[];
-      headerCells.forEach((cell) => {
-        expect(cell.getAttribute("role")).toBe("columnheader");
-      });
+      for (const cell of headerCells) {
+        expect((await accessibilityInfo(cell)).role).toBe("columnheader");
+      }
     });
 
     it("assigns role=gridcell to cells inside use-gridbody", async () => {
@@ -189,12 +197,12 @@ describe("use-grid", () => {
       const grid = getGrid();
       await grid.updateComplete;
       const bodyRows = getBodyRows(grid);
-      bodyRows.forEach((row) => {
+      for (const row of bodyRows) {
         const cells = Array.from(row.querySelectorAll("use-gridcell")) as UseGridCell[];
-        cells.forEach((cell) => {
-          expect(cell.getAttribute("role")).toBe("gridcell");
-        });
-      });
+        for (const cell of cells) {
+          expect((await accessibilityInfo(cell)).role).toBe("gridcell");
+        }
+      }
     });
   });
 
@@ -395,7 +403,7 @@ describe("use-grid", () => {
       expect(row.selected).toBe(false);
     });
 
-    it("reflects the disabled prop to aria-disabled but leaves an author-set value alone", async () => {
+    it("exposes the disabled prop as aria-disabled and keeps an author-set value", async () => {
       render(html`
         <use-grid selectmode="single">
           <use-gridbody>
@@ -408,12 +416,13 @@ describe("use-grid", () => {
       const [propRow, ariaRow] = getBodyRows(grid);
       await propRow.updateComplete;
       await ariaRow.updateComplete;
-      expect(propRow.getAttribute("aria-disabled")).toBe("true");
-      expect(ariaRow.getAttribute("aria-disabled")).toBe("true");
+      expect((await accessibilityInfo(propRow)).properties.disabled).toBe(true);
+      expect((await accessibilityInfo(ariaRow)).properties.disabled).toBe(true);
+      expect(propRow.hasAttribute("aria-disabled")).toBe(false);
 
       propRow.disabled = false;
       await propRow.updateComplete;
-      expect(propRow.hasAttribute("aria-disabled")).toBe(false);
+      expect((await accessibilityInfo(propRow)).properties.disabled).toBeUndefined();
     });
 
     it("does not select a row that only has aria-disabled=true", async () => {
@@ -634,25 +643,19 @@ describe("use-grid", () => {
       expect(grid.getAttribute("selectwith")).toBe("row control");
     });
 
-    it("marks rows with data-usewc-selection-column while the control column is present", async () => {
+    it("gives rows the selection-column state while the control column is present", async () => {
       render(columnGrid("multiple", "row"));
       const grid = getGrid();
       await settle(grid);
-      expect(getRows(grid).some((row) => row.hasAttribute("data-usewc-selection-column"))).toBe(
-        false,
-      );
+      expect(getRows(grid).some((row) => row.matches(":state(selection-column)"))).toBe(false);
 
       grid.selectwith = "control";
       await settle(grid);
-      expect(getRows(grid).every((row) => row.hasAttribute("data-usewc-selection-column"))).toBe(
-        true,
-      );
+      expect(getRows(grid).every((row) => row.matches(":state(selection-column)"))).toBe(true);
 
       grid.selectwith = "row";
       await settle(grid);
-      expect(getRows(grid).some((row) => row.hasAttribute("data-usewc-selection-column"))).toBe(
-        false,
-      );
+      expect(getRows(grid).some((row) => row.matches(":state(selection-column)"))).toBe(false);
     });
 
     it("does not inject a selection cell without the control token", async () => {
@@ -872,11 +875,11 @@ describe("use-grid", () => {
       render(columnGrid("multiple"));
       const grid = getGrid();
       await settle(grid);
-      expect(grid.getAttribute("aria-colcount")).toBe("3");
+      expect(grid.internals.ariaColCount).toBe("3");
       const firstBodyRow = getBodyRows(grid)[0];
       const cells = Array.from(firstBodyRow.querySelectorAll("use-gridcell"));
-      expect(cells[0].getAttribute("aria-colindex")).toBe("1");
-      expect(cells[1].getAttribute("aria-colindex")).toBe("2");
+      expect(cells[0].gridColumnIndex).toBe(1);
+      expect(cells[1].gridColumnIndex).toBe(2);
     });
 
     it("programmatic grid.value updates the injected checkboxes without clobbering select-all", async () => {
@@ -890,11 +893,13 @@ describe("use-grid", () => {
       expect(headerInput(grid)!.indeterminate).toBe(true);
     });
 
-    it("does not clone the checkmark indicators when a control column is present", async () => {
+    it("does not render the checkmark indicators when a control column is present", async () => {
       render(columnGrid("multiple"));
       const grid = getGrid();
       await settle(grid);
-      expect(grid.querySelectorAll('[part~="selected-indicator-default"]')).toHaveLength(0);
+      getRows(grid).forEach((row) => {
+        expect(row.shadowRoot!.querySelector('[part~="selected-indicator-default"]')).toBeNull();
+      });
     });
 
     describe("row click", () => {
@@ -1159,6 +1164,248 @@ describe("use-grid", () => {
       await new Promise((resolve) => setTimeout(resolve));
       await settle(grid);
       expect(labels(grid)[0]).toBe("Tout sélectionner");
+    });
+  });
+
+  describe("morphing", () => {
+    const markup = `<use-grid selectmode="multiple" aria-label="People">
+      <use-gridhead>
+        <use-gridrow><use-gridcell>Name</use-gridcell><use-gridcell>Role</use-gridcell></use-gridrow>
+      </use-gridhead>
+      <use-gridbody>
+        <use-gridrow value="1"><use-gridcell>Alice</use-gridcell><use-gridcell>Admin</use-gridcell></use-gridrow>
+        <use-gridrow value="2"><use-gridcell>Bob</use-gridcell><use-gridcell>User</use-gridcell></use-gridrow>
+      </use-gridbody>
+    </use-grid>`;
+
+    async function renderMorphable() {
+      const container = document.createElement("div");
+      container.innerHTML = markup;
+      document.body.append(container);
+      const grid = container.querySelector("use-grid") as UseGrid;
+      await grid.updateComplete;
+      await Promise.all(getRows(grid).map((row) => row.updateComplete));
+      return { container, grid };
+    }
+
+    it("keeps roles, counts and positions when a morph strips the attributes it didn't render", async () => {
+      const { container, grid } = await renderMorphable();
+
+      morph(grid, markup);
+      await settleMutations();
+
+      expect(container.querySelector("use-grid")).toBe(grid);
+      expect(await accessibilityInfo(grid)).toMatchObject({
+        role: "grid",
+        properties: { multiselectable: true },
+      });
+      expect(grid.internals.ariaRowCount).toBe("3");
+      expect(grid.internals.ariaColCount).toBe("2");
+
+      const rows = getRows(grid);
+      expect(rows.map((row) => row.gridRowIndex)).toEqual([1, 2, 3]);
+      expect((await accessibilityInfo(rows[1])).role).toBe("row");
+      expect((await accessibilityInfo(rows[0].querySelector("use-gridcell")!)).role).toBe(
+        "columnheader",
+      );
+      expect((await accessibilityInfo(rows[1].querySelector("use-gridcell")!)).role).toBe(
+        "gridcell",
+      );
+      container.remove();
+    });
+
+    it("still selects rows after every attribute it wrote is stripped", async () => {
+      const { container, grid } = await renderMorphable();
+
+      stripAttributes(grid, ["selectmode", "aria-label", "value"]);
+      await settleMutations();
+
+      const row = getBodyRows(grid)[1];
+      row.querySelector("use-gridcell")!.click();
+      await row.updateComplete;
+
+      expect(row.selected).toBe(true);
+      expect(grid.value).toEqual(["2"]);
+      expect((await accessibilityInfo(row)).properties.selected).toBe(true);
+      container.remove();
+    });
+
+    describe("injected nodes", () => {
+      const selectionMarkup = `<use-grid selectmode="multiple" selectwith="control" aria-label="People">
+        <use-gridhead>
+          <use-gridrow><use-gridcell>Name</use-gridcell><use-gridcell>Role</use-gridcell></use-gridrow>
+        </use-gridhead>
+        <use-gridbody>
+          <use-gridrow value="1"><use-gridcell>Alice</use-gridcell><use-gridcell>Admin</use-gridcell></use-gridrow>
+          <use-gridrow value="2"><use-gridcell>Bob</use-gridcell><use-gridcell>User</use-gridcell></use-gridrow>
+        </use-gridbody>
+      </use-grid>`;
+
+      const indicatorMarkup = `<use-grid selectmode="multiple" aria-label="People">
+        <span slot="selected-indicator" aria-hidden="true">♥</span>
+        <use-gridbody>
+          <use-gridrow value="1" selected><use-gridcell>Alice</use-gridcell></use-gridrow>
+          <use-gridrow value="2"><use-gridcell>Bob</use-gridcell></use-gridrow>
+        </use-gridbody>
+      </use-grid>`;
+
+      async function renderGrid(gridMarkup: string) {
+        const container = document.createElement("div");
+        container.innerHTML = gridMarkup;
+        document.body.append(container);
+        const grid = container.querySelector("use-grid") as UseGrid;
+        await settleRows(grid);
+        return { container, grid };
+      }
+
+      async function settleRows(grid: UseGrid) {
+        await settleMutations();
+        await grid.updateComplete;
+        await Promise.all(getRows(grid).map((row) => row.updateComplete));
+      }
+
+      function cellTexts(row: UseGridRow) {
+        return Array.from(row.querySelectorAll("use-gridcell"), (cell) => cell.textContent);
+      }
+
+      it("puts the selection column back after a morph removes it", async () => {
+        const { container, grid } = await renderGrid(selectionMarkup);
+
+        morph(grid, selectionMarkup);
+        await settleRows(grid);
+
+        getRows(grid).forEach((row) => {
+          expect(row.selectionCell).toBe(row.firstElementChild);
+          expect(row.selectionInput?.parentElement).toBe(row.selectionCell);
+        });
+        expect(getRows(grid).map(cellTexts)).toEqual([
+          ["", "Name", "Role"],
+          ["", "Alice", "Admin"],
+          ["", "Bob", "User"],
+        ]);
+        expect(grid.internals.ariaColCount).toBe("3");
+        expect(getBodyRows(grid)[1].selectionInput?.getAttribute("aria-label")).toBe("Select Bob");
+        container.remove();
+      });
+
+      it("still selects rows with the checkboxes it put back", async () => {
+        const { container, grid } = await renderGrid(selectionMarkup);
+
+        morph(grid, selectionMarkup);
+        await settleRows(grid);
+
+        const [alice, bob] = getBodyRows(grid);
+        bob.selectionInput!.click();
+        await settleRows(grid);
+        expect(bob.selected).toBe(true);
+        expect(grid.value).toEqual(["2"]);
+
+        getRows(grid)[0].selectionInput!.click();
+        await settleRows(grid);
+        expect(alice.selected).toBe(true);
+        expect(grid.value).toEqual(["1", "2"]);
+        expect(alice.selectionInput!.checked).toBe(true);
+        container.remove();
+      });
+
+      it("moves into the selection column with arrow keys after a morph", async () => {
+        const { container, grid } = await renderGrid(selectionMarkup);
+
+        morph(grid, selectionMarkup);
+        await settleRows(grid);
+
+        const [alice] = getBodyRows(grid);
+        const aliceCell = Array.from(alice.querySelectorAll<UseGridCell>("use-gridcell"))[1];
+        aliceCell.focus();
+        await userEvent.keyboard("{ArrowLeft}");
+        expect(document.activeElement).toBe(alice.selectionInput);
+        await userEvent.keyboard("{ArrowRight}");
+        expect(document.activeElement).toBe(aliceCell);
+        container.remove();
+      });
+
+      it("keeps showing the selection indicators after a morph, in the rows' shadow roots", async () => {
+        const { container, grid } = await renderGrid(indicatorMarkup);
+
+        morph(grid, indicatorMarkup);
+        await settleRows(grid);
+
+        const [alice, bob] = getBodyRows(grid);
+        const selectedSlot = alice.shadowRoot!.querySelector('slot[name="selected-indicator"]')!;
+        expect(selectedSlot.textContent).toBe("♥");
+        expect(getComputedStyle(selectedSlot).display).not.toBe("none");
+        expect(
+          bob.shadowRoot!.querySelector('[part="deselected-indicator-default"]'),
+        ).not.toBeNull();
+        expect(alice.querySelector('[slot$="-indicator"]')).toBeNull();
+
+        bob.querySelector("use-gridcell")!.click();
+        await settleRows(grid);
+        expect(
+          getComputedStyle(bob.shadowRoot!.querySelector('slot[name="selected-indicator"]')!)
+            .display,
+        ).not.toBe("none");
+        container.remove();
+      });
+    });
+
+    describe("roving tabindex", () => {
+      const navigationMarkup = `<use-grid aria-label="People">
+        <use-gridhead>
+          <use-gridrow><use-gridcell>Name</use-gridcell><use-gridcell>Role</use-gridcell></use-gridrow>
+        </use-gridhead>
+        <use-gridbody>
+          <use-gridrow><use-gridcell>Alice</use-gridcell><use-gridcell>Admin</use-gridcell></use-gridrow>
+          <use-gridrow><use-gridcell>Bob</use-gridcell><use-gridcell>User</use-gridcell></use-gridrow>
+        </use-gridbody>
+      </use-grid>`;
+
+      async function renderNavigable() {
+        const container = document.createElement("div");
+        container.innerHTML = `<button type="button">before</button>${navigationMarkup}<button type="button">after</button>`;
+        document.body.append(container);
+        const grid = container.querySelector("use-grid") as UseGrid;
+        await grid.updateComplete;
+        await Promise.all(getRows(grid).map((row) => row.updateComplete));
+        const [before, after] = Array.from(container.querySelectorAll("button"));
+        return { container, grid, before, after, cells: getCells(grid) };
+      }
+
+      it("keeps one tab stop when a morph strips the cells' tabindex", async () => {
+        const { container, grid, before, after, cells } = await renderNavigable();
+
+        morph(grid, navigationMarkup);
+        await settleMutations();
+
+        before.focus();
+        await userEvent.keyboard("{Tab}");
+        expect(document.activeElement).toBe(cells[0]);
+        await userEvent.keyboard("{Tab}");
+        expect(document.activeElement).toBe(after);
+        container.remove();
+      });
+
+      it("still moves with arrow keys and returns to the last cell after a morph", async () => {
+        const { container, before, after, cells } = await renderNavigable();
+
+        cells[0].focus();
+        await userEvent.keyboard("{ArrowDown}");
+        await userEvent.keyboard("{ArrowRight}");
+        expect(document.activeElement).toBe(cells[3]);
+        await userEvent.keyboard("{Tab}");
+        expect(document.activeElement).toBe(after);
+
+        removeAttributes(cells, ["tabindex"]);
+        await settleMutations();
+
+        await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+        expect(document.activeElement).toBe(cells[3]);
+        await userEvent.keyboard("{ArrowLeft}");
+        expect(document.activeElement).toBe(cells[2]);
+        await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+        expect(document.activeElement).toBe(before);
+        container.remove();
+      });
     });
   });
 });

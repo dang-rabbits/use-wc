@@ -95,6 +95,7 @@ const meta: Meta<UseSelectPanelInput> = {
       ?multiple=${args.multiple}
       @search=${filterOptions}
     >
+      <use-selectedcontent></use-selectedcontent>
       ${personOptions()}
     </use-select-panel-input>
   `,
