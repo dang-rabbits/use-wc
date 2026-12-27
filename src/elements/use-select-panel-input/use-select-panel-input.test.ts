@@ -9,6 +9,7 @@ import "../use-option/use-option";
 import "../use-selectedcontent/use-selectedcontent";
 import { UseSelectPanelInput } from "./use-select-panel-input";
 import { UseOption } from "../use-option/use-option";
+import { notifyStringsChange, setStringResolver } from "../../utils/strings";
 import { morph, removeAttributes, replaceWithClone, settle } from "../../utils/morph-test-helpers";
 import { idiomorphCallbacks } from "../../morph/morph";
 import "../../styles/tokens.css";
@@ -731,6 +732,76 @@ describe("use-select-panel-input", () => {
 
       await waitFor(() => !isOpen(selectPanel), "the panel to close");
       expect(selectPanel.shadowRoot?.activeElement).toBe(trigger);
+    });
+
+    it("names the search box from searchplaceholder, then the search string's own fallbacks", async () => {
+      const { selectPanel, search } = await renderSelectPanel(defaultSelectPanel(fruitOptions));
+      const expectName = async (expected: string) => {
+        await selectPanel.updateComplete;
+        expect(search.placeholder).toBe(expected);
+        expect(search.getAttribute("aria-label")).toBe(expected);
+      };
+
+      try {
+        await expectName("Search");
+
+        setStringResolver((_locale, component, key) =>
+          component === "use-select-panel-input" && key === "search" ? "Rechercher" : undefined,
+        );
+        notifyStringsChange();
+        await expectName("Rechercher");
+
+        selectPanel.strings = { search: "Find" };
+        await expectName("Find");
+
+        selectPanel.setAttribute("searchplaceholder", "Search by {name}");
+        await expectName("Search by {name}");
+
+        selectPanel.setAttribute("searchplaceholder", "");
+        await expectName("Find");
+
+        selectPanel.searchPlaceholder = "Search by email";
+        await expectName("Search by email");
+
+        selectPanel.setAttribute("searchplaceholder", "Search by phone");
+        await expectName("Search by phone");
+
+        selectPanel.removeAttribute("searchplaceholder");
+        await expectName("Find");
+      } finally {
+        setStringResolver(undefined);
+      }
+    });
+
+    it("updates the search box's name while open, keeping its text and focus", async () => {
+      const { selectPanel, search } = await renderSelectPanel(defaultSelectPanel(fruitOptions));
+
+      await openPanel(selectPanel);
+      await userEvent.keyboard("sa");
+      selectPanel.setAttribute("searchplaceholder", "Search everything");
+      await selectPanel.updateComplete;
+
+      expect(search.placeholder).toBe("Search everything");
+      expect(search.getAttribute("aria-label")).toBe("Search everything");
+      expect(search.value).toBe("sa");
+      expect(isOpen(selectPanel)).toBe(true);
+      expect(selectPanel.shadowRoot?.activeElement).toBe(search);
+    });
+
+    it("exposes the search box as searchInput once it has rendered", async () => {
+      const selectPanel = new UseSelectPanelInput();
+      expect(selectPanel.searchInput).toBeNull();
+
+      document.body.append(selectPanel);
+
+      try {
+        expect(selectPanel.searchInput).toBeNull();
+        await selectPanel.updateComplete;
+        expect(selectPanel.searchInput).toBeInstanceOf(HTMLInputElement);
+        expect(selectPanel.searchInput).toBe(parts(selectPanel).search);
+      } finally {
+        selectPanel.remove();
+      }
     });
   });
 

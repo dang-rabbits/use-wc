@@ -79,6 +79,7 @@ const meta: Meta<UseSelectPanelInput> = {
   tags: ["autodocs", "!dev", "input"],
   args: {
     placeholder: "Choose a person",
+    searchPlaceholder: "Search people",
     disabled: false,
     required: false,
     multiple: false,
@@ -90,6 +91,7 @@ const meta: Meta<UseSelectPanelInput> = {
       id="${context.id}-person"
       name="person_id"
       placeholder=${args.placeholder}
+      searchplaceholder=${args.searchPlaceholder}
       ?disabled=${args.disabled}
       ?required=${args.required}
       ?multiple=${args.multiple}
