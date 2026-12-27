@@ -14,7 +14,7 @@
     "custom-elements.json",
     "vscode.html-custom-data.json",
     "vscode.css-custom-data.json",
-    "AI.md"
+    "llms.txt"
   ],
   "type": "module",
   "types": "./dist/use-wc.d.ts",
