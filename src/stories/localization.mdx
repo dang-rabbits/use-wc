@@ -105,4 +105,6 @@ For each string, a component uses the first of these that has a value:
 3. The label derived from `Intl` for the element's `lang`
 4. The component's English default
 
+The `searchplaceholder` attribute of `use-search-panel` and `use-select-panel-input` wins over all of these for their `search` string, so server-rendered markup can set it without a script.
+
 To translate strings across a whole app, or to deliver them from a server, use the [localization add-on](?path=/docs/localization-translations--docs).

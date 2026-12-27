@@ -9,6 +9,7 @@ import "./use-search-panel";
 import "../use-option/use-option";
 import { UseSearchPanel } from "./use-search-panel";
 import { UseOption } from "../use-option/use-option";
+import { notifyStringsChange, setStringResolver } from "../../utils/strings";
 import { UsePickEvent } from "../../utils/use-pick-event";
 import "../../styles/tokens.css";
 import "../../styles/theme.css";
@@ -364,6 +365,78 @@ describe("use-search-panel", () => {
       await waitFor(() => !isOpen(searchPanel), "the panel to close");
 
       expect(focusedInside(searchPanel)).toBe(defaultTrigger);
+    });
+  });
+
+  describe("search box", () => {
+    it("names the search box from searchplaceholder, then the search string's own fallbacks", async () => {
+      const { searchPanel, search } = await renderSearchPanel(taskOptions);
+      const expectName = async (expected: string) => {
+        await searchPanel.updateComplete;
+        expect(search.placeholder).toBe(expected);
+        expect(search.getAttribute("aria-label")).toBe(expected);
+      };
+
+      try {
+        await expectName("Search");
+
+        setStringResolver((_locale, component, key) =>
+          component === "use-search-panel" && key === "search" ? "Rechercher" : undefined,
+        );
+        notifyStringsChange();
+        await expectName("Rechercher");
+
+        searchPanel.strings = { search: "Find" };
+        await expectName("Find");
+
+        searchPanel.setAttribute("searchplaceholder", "Search by {name}");
+        await expectName("Search by {name}");
+
+        searchPanel.setAttribute("searchplaceholder", "");
+        await expectName("Find");
+
+        searchPanel.searchPlaceholder = "Search by email";
+        await expectName("Search by email");
+
+        searchPanel.setAttribute("searchplaceholder", "Search by phone");
+        await expectName("Search by phone");
+
+        searchPanel.removeAttribute("searchplaceholder");
+        await expectName("Find");
+      } finally {
+        setStringResolver(undefined);
+      }
+    });
+
+    it("updates the search box's name while open, keeping its text and focus", async () => {
+      const { searchPanel, search } = await renderSearchPanel(taskOptions);
+
+      await openPanel(searchPanel);
+      await userEvent.keyboard("sa");
+      searchPanel.setAttribute("searchplaceholder", "Search everything");
+      await searchPanel.updateComplete;
+
+      expect(search.placeholder).toBe("Search everything");
+      expect(search.getAttribute("aria-label")).toBe("Search everything");
+      expect(search.value).toBe("sa");
+      expect(isOpen(searchPanel)).toBe(true);
+      expect(searchPanel.shadowRoot?.activeElement).toBe(search);
+    });
+
+    it("exposes the search box as searchInput once it has rendered", async () => {
+      const searchPanel = new UseSearchPanel();
+      expect(searchPanel.searchInput).toBeNull();
+
+      document.body.append(searchPanel);
+
+      try {
+        expect(searchPanel.searchInput).toBeNull();
+        await searchPanel.updateComplete;
+        expect(searchPanel.searchInput).toBeInstanceOf(HTMLInputElement);
+        expect(searchPanel.searchInput).toBe(parts(searchPanel).search);
+      } finally {
+        searchPanel.remove();
+      }
     });
   });
 

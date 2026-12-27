@@ -52,6 +52,9 @@ const OWN_SLOTS = new Set(["trigger", "tabs"]);
  * Enter or a click chooses one. The first option is active whenever the panel opens or the options
  * change. Escape empties the search box when it holds text, and closes the panel when it's empty.
  *
+ * `searchplaceholder` sets the search box's placeholder and accessible name, "Search" by default,
+ * and `searchInput` is the search box itself.
+ *
  * Typing fires `search` on every change, with no debounce; read the text from `query`, then
  * replace, add, remove or hide options. Input and change events from the search box itself don't
  * leave the search panel, but those from controls in the `tabs` slot bubble through it as usual.
@@ -104,6 +107,10 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
   @property()
   label = "";
 
+  /** The search box's placeholder and accessible name. Falls back to the `search` string. */
+  @property({ attribute: "searchplaceholder" })
+  searchPlaceholder = "";
+
   @property({ type: Boolean, reflect: true })
   disabled = false;
 
@@ -116,8 +123,9 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
   @query('[part="panel"]', true)
   private panel!: HTMLDivElement;
 
+  /** The search box's `<input>`, or `null` before the first render. */
   @query('[part="search"]', true)
-  private search!: HTMLInputElement;
+  readonly searchInput!: HTMLInputElement | null;
 
   @query('[part="listbox"]', true)
   private listbox!: HTMLDivElement;
@@ -139,12 +147,12 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
 
   /** The text in the search box. */
   get query(): string {
-    return this.search?.value ?? "";
+    return this.searchInput?.value ?? "";
   }
 
   set query(text: string) {
-    if (this.search) {
-      this.search.value = text;
+    if (this.searchInput) {
+      this.searchInput.value = text;
     }
   }
 
@@ -219,7 +227,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
   firstUpdated() {
     this.#listboxController = new ListboxController(this, {
       listbox: this.listbox,
-      focusOwner: this.search,
+      focusOwner: this.searchInput!,
       getOptions: () => this.options,
       onPick: (option, click) => this.#pick(option as UseOption, click),
     });
@@ -227,7 +235,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
       internals: this.#internals,
       anchorPrefix: "--usewc-search-panel",
       panel: this.panel,
-      search: this.search,
+      search: this.searchInput!,
       listbox: this.listbox,
       defaultTrigger: this.defaultTrigger,
       isDisabled: () => this.disabled,
@@ -299,7 +307,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
 
     trigger.preventDefault();
     this.activeOption = option;
-    this.search.select();
+    this.searchInput?.select();
   }
 
   #handleOpenChange(open: boolean) {
@@ -361,6 +369,8 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
   };
 
   render() {
+    const searchPlaceholder = this.searchPlaceholder || this.string("search");
+
     return html`
       <slot name="trigger" @slotchange=${this.#handleTriggerSlotChange}>
         <button
@@ -385,8 +395,8 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
           aria-controls="listbox"
           autocomplete="off"
           spellcheck="false"
-          aria-label=${this.string("search")}
-          placeholder=${this.string("search")}
+          aria-label=${searchPlaceholder}
+          placeholder=${searchPlaceholder}
         />
         <slot name="tabs"></slot>
         <div id="listbox" part="listbox" role="listbox">

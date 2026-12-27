@@ -92,6 +92,7 @@ const meta: Meta<UseSearchPanel> = {
   tags: ["autodocs", "!dev"],
   args: {
     label: "Start timer",
+    searchPlaceholder: "Search tasks",
     disabled: false,
   },
   render: (args: UseSearchPanel) => html`
@@ -99,6 +100,7 @@ const meta: Meta<UseSearchPanel> = {
     <div>
       <use-search-panel
         label=${args.label}
+        searchplaceholder=${args.searchPlaceholder}
         ?disabled=${args.disabled}
         @search=${filterOptions}
         @use-pick=${startTimer}
