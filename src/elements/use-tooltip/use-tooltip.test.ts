@@ -377,6 +377,29 @@ describe("use-tooltip", () => {
       expect((await accessibilityInfo(tooltip())).role).toBe("tooltip");
     });
 
+    it("gives its target a computed description, open or closed", async () => {
+      expect(isOpen()).toBe(false);
+      expect((await accessibilityInfo(element("target"))).description).toBe(
+        "Moves it out of your inbox",
+      );
+
+      tooltip().showPopover();
+      expect(isOpen()).toBe(true);
+      expect((await accessibilityInfo(element("target"))).description).toBe(
+        "Moves it out of your inbox",
+      );
+    });
+
+    it("adds its text to the computed description its target already has", async () => {
+      await mount(`<span id="existing">Has attachments</span>
+        <button id="target" type="button" aria-describedby="existing">Archive</button>
+        <use-tooltip target="target">Moves it out of your inbox</use-tooltip>`);
+
+      expect((await accessibilityInfo(element("target"))).description).toBe(
+        "Has attachments Moves it out of your inbox",
+      );
+    });
+
     it("names its target with the label option, even while closed", async () => {
       await mount(`<button id="target" type="button"><svg aria-hidden="true"></svg></button>
         <use-tooltip target="target" options="label">Archive</use-tooltip>`);

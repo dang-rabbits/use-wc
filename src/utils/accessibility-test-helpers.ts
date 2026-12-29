@@ -4,6 +4,7 @@ interface AccessibilityTreeNode {
   ignored?: boolean;
   role?: { value: string };
   name?: { value: string };
+  description?: { value: string };
   properties?: Array<{ name: string; value: { value: unknown } }>;
 }
 
@@ -11,13 +12,14 @@ interface AccessibilityTreeNode {
 export interface AccessibilityInfo {
   role: string | undefined;
   name: string | undefined;
+  description: string | undefined;
   properties: Record<string, unknown>;
 }
 
 const PROBE_ATTRIBUTE = "data-accessibility-probe";
 
 /**
- * Reads an element's role, name and ARIA properties (such as `selected`, `disabled`, `expanded`,
+ * Reads an element's role, name, description and ARIA properties (such as `selected`, `disabled`, `expanded`,
  * `multiselectable`, `rowindex`) from Chromium's accessibility tree, which, unlike the DOM, includes
  * what elements set through `ElementInternals` and element reference properties.
  */
@@ -46,7 +48,12 @@ export async function accessibilityInfo(element: Element): Promise<Accessibility
       (node.properties ?? []).map((property) => [property.name, property.value.value]),
     );
 
-    return { role: node.role?.value, name: node.name?.value, properties };
+    return {
+      role: node.role?.value,
+      name: node.name?.value,
+      description: node.description?.value,
+      properties,
+    };
   } finally {
     element.removeAttribute(PROBE_ATTRIBUTE);
   }
