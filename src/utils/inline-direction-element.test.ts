@@ -49,6 +49,16 @@ describe("InlineDirectionElement", () => {
     expect(press(element, "ArrowRight")).toBe("ArrowLeft");
   });
 
+  it("reads the direction when a descendant stops focusin from bubbling", () => {
+    const element = renderElement();
+    element.dir = "rtl";
+    const button = document.createElement("button");
+    button.addEventListener("focusin", (event) => event.stopPropagation());
+    element.append(button);
+    button.focus();
+    expect(press(element, "ArrowLeft")).toBe("ArrowRight");
+  });
+
   it("follows the direction inherited from an ancestor", () => {
     const parent = document.createElement("div");
     parent.dir = "rtl";

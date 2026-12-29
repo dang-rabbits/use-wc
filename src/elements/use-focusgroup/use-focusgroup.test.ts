@@ -54,6 +54,219 @@ describe("use-focusgroup", () => {
     expect(document.activeElement).toBe(first);
   });
 
+  function byId(id: string) {
+    return document.getElementById(id) as HTMLElement;
+  }
+
+  async function press(key: string, expectedId: string) {
+    await userEvent.keyboard(key);
+    expect(document.activeElement?.id).toBe(expectedId);
+  }
+
+  describe("Home and End", () => {
+    for (const features of ["", "inline", "block", "wrap", "no-memory"]) {
+      it(`moves to the first and last item with features="${features}"`, async () => {
+        render(html`
+          <use-focusgroup features=${features}>
+            <button type="button" id="first">first</button>
+            <button type="button" id="second">second</button>
+            <button type="button" id="third">third</button>
+          </use-focusgroup>
+        `);
+        await settle();
+
+        byId("second").focus();
+        await press("{End}", "third");
+        await press("{End}", "third");
+        await press("{Home}", "first");
+        await press("{Home}", "first");
+      });
+    }
+
+    it("leaves the keys alone in form fields", async () => {
+      render(html`
+        <use-focusgroup>
+          <button type="button" id="first">first</button>
+          <input id="input" value="text" />
+          <textarea id="textarea">text</textarea>
+          <select id="select">
+            <option>one</option>
+            <option>two</option>
+          </select>
+          <button type="button" id="last">last</button>
+        </use-focusgroup>
+      `);
+      await settle();
+
+      for (const id of ["input", "textarea", "select"]) {
+        byId(id).focus();
+        await press("{Home}", id);
+        await press("{End}", id);
+      }
+    });
+
+    it("leaves the keys alone inside an open dialog", async () => {
+      render(html`
+        <use-focusgroup>
+          <button type="button" id="first">first</button>
+          <dialog id="dialog">
+            <button type="button" id="one">one</button>
+            <button type="button" id="two">two</button>
+          </dialog>
+          <button type="button" id="last">last</button>
+        </use-focusgroup>
+      `);
+      await settle();
+      const dialog = byId("dialog") as HTMLDialogElement;
+      dialog.show();
+      await settle();
+
+      byId("two").focus();
+      await press("{Home}", "two");
+      await press("{End}", "two");
+      dialog.close();
+    });
+  });
+
+  it("leaves keys pressed with a modifier to the browser", async () => {
+    render(html`
+      <use-focusgroup>
+        <button type="button" id="first">first</button>
+        <button type="button" id="second">second</button>
+        <button type="button" id="third">third</button>
+      </use-focusgroup>
+    `);
+    await settle();
+    const second = byId("second");
+    second.focus();
+
+    for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"]) {
+      for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]) {
+        const event = new KeyboardEvent("keydown", {
+          key,
+          [modifier]: true,
+          bubbles: true,
+          cancelable: true,
+        });
+        second.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(second);
+      }
+    }
+  });
+
+  describe("right-to-left", () => {
+    it("moves in the text direction, wraps, and keeps Home, End and the block axis", async () => {
+      render(html`
+        <div dir="rtl">
+          <use-focusgroup features="wrap">
+            <button type="button" id="first">first</button>
+            <button type="button" id="second">second</button>
+            <button type="button" id="third">third</button>
+          </use-focusgroup>
+        </div>
+      `);
+      await settle();
+
+      byId("first").focus();
+      await press("{ArrowLeft}", "second");
+      await press("{ArrowRight}", "first");
+      await press("{ArrowRight}", "third");
+      await press("{ArrowLeft}", "first");
+      await press("{ArrowDown}", "second");
+      await press("{ArrowUp}", "first");
+      await press("{End}", "third");
+      await press("{Home}", "first");
+    });
+
+    it("ignores ArrowLeft and ArrowRight when only the block axis is enabled", async () => {
+      render(html`
+        <use-focusgroup features="block" dir="rtl">
+          <button type="button" id="first">first</button>
+          <button type="button" id="second">second</button>
+          <button type="button" id="third">third</button>
+        </use-focusgroup>
+      `);
+      await settle();
+
+      byId("second").focus();
+      await press("{ArrowLeft}", "second");
+      await press("{ArrowRight}", "second");
+    });
+  });
+
+  describe("nested", () => {
+    async function renderNested(
+      outerDirection: string,
+      innerDirection: string,
+      innerFeatures: string,
+    ) {
+      render(html`
+        <use-focusgroup features="inline" dir=${outerDirection}>
+          <button type="button" id="before">before</button>
+          <use-focusgroup features=${innerFeatures} dir=${innerDirection}>
+            <button type="button" id="inner-first">first</button>
+            <button type="button" id="inner-second">second</button>
+            <button type="button" id="inner-third">third</button>
+          </use-focusgroup>
+          <button type="button" id="after">after</button>
+        </use-focusgroup>
+      `);
+      await settle();
+    }
+
+    it("keeps Home and End in the group that has focus", async () => {
+      await renderNested("ltr", "ltr", "block");
+
+      byId("inner-second").focus();
+      await press("{End}", "inner-third");
+      await press("{End}", "inner-third");
+      await press("{Home}", "inner-first");
+      await press("{Home}", "inner-first");
+
+      byId("before").focus();
+      await press("{End}", "after");
+      await press("{Home}", "before");
+    });
+
+    it("moves End into a nested group that is the last item", async () => {
+      render(html`
+        <use-focusgroup features="inline">
+          <button type="button" id="first">first</button>
+          <button type="button" id="second">second</button>
+          <use-focusgroup features="block">
+            <button type="button" id="inner-first">first</button>
+            <button type="button" id="inner-second">second</button>
+          </use-focusgroup>
+        </use-focusgroup>
+      `);
+      await settle();
+
+      byId("first").focus();
+      await press("{End}", "inner-first");
+      await press("{ArrowLeft}", "second");
+    });
+
+    it("follows the outer direction when focus lands directly in the nested group", async () => {
+      await renderNested("rtl", "rtl", "block");
+
+      byId("inner-second").focus();
+      await press("{ArrowLeft}", "after");
+
+      byId("inner-second").focus();
+      await press("{ArrowRight}", "before");
+    });
+
+    it("moves each group in its own direction", async () => {
+      await renderNested("rtl", "ltr", "inline");
+
+      byId("before").focus();
+      await press("{ArrowLeft}", "inner-first");
+      await press("{ArrowRight}", "inner-second");
+      await press("{ArrowLeft}", "inner-first");
+    });
+  });
+
   describe("with a menu", () => {
     async function renderToolbar() {
       render(html`

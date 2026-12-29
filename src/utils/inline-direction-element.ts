@@ -8,6 +8,7 @@ export declare class InlineDirectionElementInterface {
  * Makes ArrowLeft and ArrowRight follow the element's text direction. The direction is read with
  * `:dir(rtl)` once each time focus enters the element from outside it, and reused for every key
  * press until focus leaves, so a `dir` change while focus is inside applies on the next visit.
+ * The listener captures, so a descendant that stops `focusin` from bubbling doesn't hide it.
  * Call `this.inlineArrowKey(event.key)` in a keydown handler to get the key as it would be in a
  * left-to-right layout.
  */
@@ -17,7 +18,7 @@ export function InlineDirectionElement<Base extends Constructor<HTMLElement>>(su
 
     constructor(...args: any[]) {
       super(...args);
-      this.addEventListener("focusin", this.#handleFocusIn);
+      this.addEventListener("focusin", this.#handleFocusIn, { capture: true });
     }
 
     #handleFocusIn = (event: FocusEvent) => {
