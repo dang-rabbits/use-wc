@@ -362,11 +362,6 @@ export const Link: Story = {
           <li><a href="#">Help</a></li>
         </ul>
       </nav>
-      <div role="tablist" aria-label="Example tabs">
-        <a href="#" role="tab">One</a>
-        <a href="#" role="tab">Two</a>
-        <a href="#" role="tab">Three</a>
-      </div>
     </div>
   `,
 };

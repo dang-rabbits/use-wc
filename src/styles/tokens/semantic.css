@@ -495,6 +495,22 @@
   );
   --usewc-effect-control-set-segmented-thumb-box-shadow: 0 1px 2px oklch(0 0 0 / 0.12);
 
+  /* Tabs — `use-tabs` (see `theme/tabs.css`): text tabs on a hairline track, with the selected one
+     marked by a brand-colored indicator drawn over the track. */
+  --usewc-color-tabs-text-static: var(--usewc-color-document-text-muted);
+  --usewc-color-tabs-text-hover: var(--usewc-color-document-text);
+  --usewc-color-tabs-text-selected: var(--usewc-color-document-text);
+  --usewc-color-tabs-background-hover: oklch(from var(--usewc-color-document-text) l c h / 0.05);
+  --usewc-color-tabs-indicator: var(--usewc-color-brand-primary);
+  --usewc-color-tabs-track: var(--usewc-color-surface-border);
+  --usewc-layout-tabs-gap: var(--usewc-space-4);
+  --usewc-layout-tabs-padding-block: var(--usewc-space-8);
+  --usewc-layout-tabs-padding-inline: var(--usewc-space-12);
+  --usewc-layout-tabs-indicator: var(--usewc-space-2-relative);
+  --usewc-layout-tabs-track: var(--usewc-space-1-relative);
+  --usewc-layout-tabs-panel-gap: var(--usewc-space-16);
+  --usewc-effect-tabs-border-radius: var(--usewc-effect-button-small-border-radius);
+
   /* Badge — a rose fill with white text: a warm pink-red that stays clear of the danger red's
      hue and the primary blue, so a count badge doesn't read as an error or a button. The fill
      is a fixed shade in both themes (like the primary/danger fills), so no dark-mode override
