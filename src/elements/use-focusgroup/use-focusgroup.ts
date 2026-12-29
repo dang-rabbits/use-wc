@@ -1,5 +1,6 @@
 import { FocusableElement, tabbable } from "tabbable";
 import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
+import { InlineDirectionElement } from "../../utils/inline-direction-element";
 
 const rovingOwners = new WeakMap<Element, LightDomAttributesController>();
 
@@ -12,6 +13,13 @@ function isUseFocusgroup(element: HTMLElement): element is UseFocusgroup {
  *
  * `use-focusgroup` is most useful for things like WYSIWYG toolbars, sets of tabs, or lists of navigation links (like a list of emails in a master detail layout).
  *
+ * ## Keyboard
+ *
+ * - `ArrowRight` and `ArrowDown` move focus to the next item, `ArrowLeft` and `ArrowUp` to the previous one
+ * - in right-to-left layouts `ArrowLeft` moves to the next item and `ArrowRight` to the previous one; a nested `use-focusgroup` follows its own text direction
+ * - `Home` and `End` move focus to the first and last item, whichever arrow keys are enabled; inside a nested `use-focusgroup` they stay in that group
+ * - keys pressed with `Alt`, `Control`, `Meta` or `Shift` are left to the browser, and so are all of these keys inside an `input`, `select`, `textarea` or an open popover or dialog
+ *
  * ## To do
  *
  * - [ ] add `grid` navigation feature
@@ -21,16 +29,17 @@ function isUseFocusgroup(element: HTMLElement): element is UseFocusgroup {
  *
  * This web component was built with the intent to be replaced by browser-native focusgroup support once it becomes baseline. Hopefully migration will be as simple as changing the tag name from `use-focusgroup` to `div` and the `options` attribute to `focusgroup`.
  *
- * <baseline-status featureId="focusgroup_attribute"></baseline-status>
+ * <baseline-status featureId="focusgroup"></baseline-status>
  *
  * ## Sources
  *
+ * - [Open UI scoped focusgroup Explainer](https://open-ui.org/components/scoped-focusgroup.explainer/)
  * - [Open UI focusgroup Explainer](https://open-ui.org/components/focusgroup.explainer/)
  * - [tabbable](https://www.npmjs.com/package/tabbable)
  * - [Toolbar Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/)
  * - [@gfellerph/focusgroup-polyfill](https://github.com/gfellerph/focusgroup-polyfill)
  */
-export class UseFocusgroup extends HTMLElement {
+export class UseFocusgroup extends InlineDirectionElement(HTMLElement) {
   static observedAttributes = ["features"];
 
   /**
@@ -111,24 +120,24 @@ export class UseFocusgroup extends HTMLElement {
       let moveTo = -1;
       const target = event.target as HTMLElement;
 
-      if (this.#isInsideOpenOverlay(target)) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+      }
+
+      if (target.matches("select, input, textarea") || this.#isInsideOpenOverlay(target)) {
         return;
       }
 
       const parent = target.closest("use-focusgroup");
+      const currentIndex = this.#tabbables.indexOf(
+        (this === parent ? target : parent) as HTMLElement,
+      );
+      const lastIndex = this.#tabbables.length - 1;
 
-      switch (event.key) {
+      switch (this.inlineArrowKey(event.key)) {
         case this.#arrowRightKey:
         case this.#arrowDownKey:
-          if (target.matches("select, input, textarea")) {
-            break;
-          }
-
-          const currentIndex = this.#tabbables.indexOf(
-            (this === parent ? event.target : parent) as HTMLElement,
-          );
-
-          if (currentIndex < this.#tabbables.length - 1) {
+          if (currentIndex < lastIndex) {
             moveTo = currentIndex + 1;
           } else if (this.#wrap) {
             moveTo = 0;
@@ -138,20 +147,20 @@ export class UseFocusgroup extends HTMLElement {
 
         case this.#arrowLeftKey:
         case this.#arrowUpKey:
-          if (target.matches("select, input, textarea")) {
-            break;
-          }
-
-          const currentIndex2 = this.#tabbables.indexOf(
-            (this === parent ? event.target : parent) as HTMLElement,
-          );
-
-          if (currentIndex2 > 0) {
-            moveTo = currentIndex2 - 1;
+          if (currentIndex > 0) {
+            moveTo = currentIndex - 1;
           } else if (this.#wrap) {
-            moveTo = this.#tabbables.length - 1;
+            moveTo = lastIndex;
           }
 
+          break;
+
+        case "Home":
+          moveTo = Math.min(0, lastIndex);
+          break;
+
+        case "End":
+          moveTo = lastIndex;
           break;
       }
 

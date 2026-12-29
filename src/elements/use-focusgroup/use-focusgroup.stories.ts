@@ -88,6 +88,19 @@ export const Nested: Story = {
   },
 };
 
+/**
+ * In a right-to-left layout `ArrowLeft` moves to the next item and `ArrowRight` to the previous one. `Home` and `End` still move to the first and last item.
+ */
+export const RightToLeft: Story = {
+  render: () => html`
+    <use-focusgroup dir="rtl" features="inline" style="display: flex; gap: 1rem;">
+      <button type="button">first</button>
+      <button type="button">second</button>
+      <button type="button">third</button>
+    </use-focusgroup>
+  `,
+};
+
 export const Toolbar: Story = {
   render: () => {
     return html`
