@@ -1,4 +1,9 @@
 {
   "search": "Search",
-  "valueMissing": "Choose an option to continue."
+  "valueMissing": "Choose an option to continue.",
+  "results": {
+    "one": "{count} result",
+    "other": "{count} results"
+  },
+  "noResults": "No results"
 }

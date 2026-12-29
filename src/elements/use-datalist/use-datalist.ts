@@ -1,10 +1,13 @@
-import { LitElement, css, html } from "lit";
+import { css, html } from "lit";
 import { customElement } from "lit/decorators.js";
+import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
 import { AnchoredPopoverElement } from "../../utils/anchored-popover-element";
 import { ActiveDescendantController } from "../../controllers/active-descendant-controller";
 import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
+import { ResultsAnnouncementController } from "../../controllers/results-announcement-controller";
 import { defaultedProperty } from "../../utils/defaulted-property";
 import type { UseOption } from "../use-option/use-option";
+import strings from "./use-datalist.strings.json";
 
 /**
  * A styleable `<datalist>`: a listbox of `use-option` elements attached to an `<input>`, which
@@ -41,6 +44,10 @@ import type { UseOption } from "../use-option/use-option";
  * options; the datalist notices and keeps its active option in step, dropping it when it's gone.
  * It doesn't activate an option on its own either, so Enter does nothing until the user arrows
  * or points to one. To have Enter pick the top match, set `activeOption` after filtering.
+ *
+ * When the options change after the user types, the number of options is announced to screen reader
+ * users, such as "12 results" or "No results". Hidden and disabled options aren't counted. Set the
+ * `results` and `noResults` strings to `""` to announce something else yourself.
  *
  * - Typing, ArrowDown and ArrowUp open a popover list; ArrowDown and ArrowUp then move through it,
  *   wrapping at the ends. Alt+ArrowDown opens it without moving, and Alt+ArrowUp closes it.
@@ -114,7 +121,10 @@ import type { UseOption } from "../use-option/use-option";
  * `"end start"`, below the anchor with inline-start edges aligned.
  */
 @customElement("use-datalist")
-export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-datalist") {
+export class UseDatalist extends AnchoredPopoverElement(
+  LocalizedElement(UseLocaleElement, strings),
+  "--usewc-datalist",
+) {
   @defaultedProperty("value")
   declare fill: "value" | "label" | "none" | "clear";
 
@@ -123,6 +133,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
 
   #attributes = new LightDomAttributesController(this);
   #navigation: ActiveDescendantController | null = null;
+  #resultsAnnouncement = new ResultsAnnouncementController(this, () => this.#resultsMessage());
   #mutationObserver: MutationObserver;
   #wantsOpen = false;
   #reopenAfterClick: UseOption | null | false = false;
@@ -131,7 +142,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
   constructor() {
     super();
     this.internals.role = "listbox";
-    this.#mutationObserver = new MutationObserver(() => this.#handleOptionsChange());
+    this.#mutationObserver = new MutationObserver((records) => this.#handleMutations(records));
   }
 
   /** Every `use-option` in the list, in order, including hidden and disabled ones. */
@@ -245,6 +256,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
     this.#attributes.setReferences(input, { ariaControlsElements: [this] });
 
     input.addEventListener("keydown", this.#handleInputKeyDown);
+    input.addEventListener("input", this.#handleInputCapture, { capture: true });
     input.addEventListener("input", this.#handleInput);
     input.addEventListener("focusout", this.#handleInputFocusOut);
     input.addEventListener("pointerdown", this.#handleInputPointerDown);
@@ -271,6 +283,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
     }
 
     this.input.removeEventListener("keydown", this.#handleInputKeyDown);
+    this.input.removeEventListener("input", this.#handleInputCapture, { capture: true });
     this.input.removeEventListener("input", this.#handleInput);
     this.input.removeEventListener("focusout", this.#handleInputFocusOut);
     this.input.removeEventListener("pointerdown", this.#handleInputPointerDown);
@@ -280,7 +293,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
   }
 
   #syncExpanded() {
-    const hasOptions = (this.#navigation?.availableOptions.length ?? 0) > 0;
+    const hasOptions = this.#availableCount > 0;
     const expanded = !this.#isPopover || (this.#wantsOpen && hasOptions);
 
     if (expanded) {
@@ -318,12 +331,26 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
     return this.getAttribute("popover") === "manual";
   }
 
-  #handleOptionsChange() {
+  #handleMutations(records: MutationRecord[]) {
     this.#navigation?.sync();
     this.#syncExpanded();
+
+    if (records.some((record) => record.target !== this || record.type === "childList")) {
+      this.#resultsAnnouncement.resultsChanged();
+    }
+  }
+
+  get #availableCount() {
+    return this.#navigation?.availableOptions.length ?? 0;
+  }
+
+  #resultsMessage() {
+    const count = this.#availableCount;
+    return count === 0 ? this.string("noResults") : this.string("results", { count });
   }
 
   #pick(option: UseOption) {
+    this.#resultsAnnouncement.stop();
     const proceed = option.dispatchEvent(
       new Event("use-pick", { bubbles: true, composed: true, cancelable: true }),
     );
@@ -386,6 +413,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
       case "ArrowUp":
         if (event.altKey) {
           event.preventDefault();
+          this.#resultsAnnouncement.stop();
           this.hide();
         } else if (!this.expanded) {
           this.show();
@@ -401,9 +429,16 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
         if (this.expanded && this.#isManualPopover) {
           event.preventDefault();
           event.stopPropagation();
+          this.#resultsAnnouncement.stop();
           this.hide();
         }
         break;
+    }
+  };
+
+  #handleInputCapture = () => {
+    if (!this.#settingInputText) {
+      this.#resultsAnnouncement.start();
     }
   };
 
@@ -419,6 +454,7 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
     const next = event.relatedTarget as Node | null;
 
     if (!next || !this.contains(next)) {
+      this.#resultsAnnouncement.stop();
       this.hide();
     }
   };
@@ -456,6 +492,10 @@ export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-dat
 
   #handleToggle = (event: ToggleEvent) => {
     if (event.newState === "closed" && this.#wantsOpen && !this.matches(":popover-open")) {
+      if (this.#availableCount > 0) {
+        this.#resultsAnnouncement.stop();
+      }
+
       this.hide();
     }
   };

@@ -4,6 +4,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
 import { ListboxController } from "../../controllers/listbox-controller";
 import { PanelController } from "../../controllers/panel-controller";
+import { ResultsAnnouncementController } from "../../controllers/results-announcement-controller";
 import { LightDomAttributesController } from "../../controllers/light-dom-attributes-controller";
 import { UsePickEvent, followOptionLink } from "../../utils/use-pick-event";
 import { anchorPositioningStyles } from "../../utils/anchor-positioning-styles";
@@ -130,6 +131,11 @@ function cloneNodes(nodes: Node[]) {
  * });
  * ```
  *
+ * **Result count.** When the options change after the user types or uses a control in the `tabs`
+ * slot, the number of options is announced to screen reader users, such as "12 results" or "No
+ * results". Hidden and disabled options aren't counted. Set the `results` and `noResults` strings
+ * to `""` to announce something else yourself.
+ *
  * **Multiple.** With `multiple`, each pick adds the option or, when it's already picked, removes
  * it. The panel stays open, with the search text selected for the next search. It posts `name`
  * once per value and shows a copy of each picked option, each wrapped in a `<span>`. Removing
@@ -226,6 +232,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   #restoredValues: string[] | null = null;
   #panelController: PanelController | null = null;
   #listboxController: ListboxController | null = null;
+  #resultsAnnouncement = new ResultsAnnouncementController(this, () => this.#resultsMessage());
   #mutationObserver: MutationObserver;
   #attributes = new LightDomAttributesController(this);
   #renderedSelectedContent = new WeakMap<HTMLElement, Node[]>();
@@ -673,7 +680,18 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
     this.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  #resultsMessage() {
+    const count = this.#listboxController?.availableOptions.length ?? 0;
+    return count === 0 ? this.string("noResults") : this.string("results", { count });
+  }
+
+  #handleFilter = {
+    handleEvent: () => this.#resultsAnnouncement.start(),
+    capture: true,
+  };
+
   #dispatchSearch() {
+    this.#resultsAnnouncement.start();
     this.dispatchEvent(new Event("search", { bubbles: true, composed: true }));
   }
 
@@ -684,6 +702,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   }
 
   #pick(option: UseOption, trigger: KeyboardEvent | MouseEvent) {
+    this.#resultsAnnouncement.stop();
     const pick = new UsePickEvent(trigger);
 
     if (!option.dispatchEvent(pick)) {
@@ -722,6 +741,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
     this.open = open;
 
     if (!open) {
+      this.#resultsAnnouncement.stop();
       this.activeOption = null;
     }
   }
@@ -759,6 +779,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
 
     this.#syncOptionSelection();
     this.#listboxController?.optionsChanged();
+    this.#resultsAnnouncement.resultsChanged();
   }
 
   #triggersChanged() {
@@ -871,7 +892,12 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
           aria-label=${searchPlaceholder}
           placeholder=${searchPlaceholder}
         />
-        <slot name="tabs"></slot>
+        <slot
+          name="tabs"
+          @click=${this.#handleFilter}
+          @input=${this.#handleFilter}
+          @change=${this.#handleFilter}
+        ></slot>
         <div
           id="listbox"
           part="listbox"

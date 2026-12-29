@@ -21,6 +21,8 @@ Your server never renders those attributes, so the next morph removes them. The 
 
 What's left are the few attributes that have to sit on a node you rendered. Every `use-wc` element records them in one shared registry, and the `use-wc/morph` hooks read it so your morphing library leaves exactly those attributes alone. Without a hook, the elements write them again the next time they look at the node, such as when the panel opens, but a hook keeps them from going missing at all.
 
+The one element `use-wc` adds to your page is the `<use-announce>` behind the `announce` function, at the end of `<body>` and of an open modal `<dialog>`. A morph can remove it: the next message adds it again.
+
 ## Try it
 
 "Morph server markup" morphs the server's markup back over the elements. Leave the hook off to see the trigger and invoker lose their attributes, then turn it on and morph again. "Reset" puts the demo back the way the page first rendered it, with the hook off.

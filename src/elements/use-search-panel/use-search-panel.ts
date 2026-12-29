@@ -4,6 +4,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
 import { ListboxController } from "../../controllers/listbox-controller";
 import { PanelController } from "../../controllers/panel-controller";
+import { ResultsAnnouncementController } from "../../controllers/results-announcement-controller";
 import { UsePickEvent, followOptionLink } from "../../utils/use-pick-event";
 import { anchorPositioningStyles } from "../../utils/anchor-positioning-styles";
 import type { UseOption } from "../use-option/use-option";
@@ -58,6 +59,11 @@ const OWN_SLOTS = new Set(["trigger", "tabs"]);
  * Typing fires `search` on every change, with no debounce; read the text from `query`, then
  * replace, add, remove or hide options. Input and change events from the search box itself don't
  * leave the search panel, but those from controls in the `tabs` slot bubble through it as usual.
+ *
+ * **Result count.** When the options change after the user types or uses a control in the `tabs`
+ * slot, the number of options is announced to screen reader users, such as "12 results" or "No
+ * results". Hidden and disabled options aren't counted. Set the `results` and `noResults` strings
+ * to `""` to announce something else yourself.
  *
  * **Choosing.** Choosing an option fires `use-pick` on it, bubbling, so `event.target` is the
  * option and `event.target.value` its value, and then closes the panel. The event is a
@@ -138,6 +144,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
   #initialized = false;
   #panelController: PanelController | null = null;
   #listboxController: ListboxController | null = null;
+  #resultsAnnouncement = new ResultsAnnouncementController(this, () => this.#resultsMessage());
   #mutationObserver: MutationObserver;
 
   constructor() {
@@ -287,7 +294,18 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
     }
   }
 
+  #resultsMessage() {
+    const count = this.#listboxController?.availableOptions.length ?? 0;
+    return count === 0 ? this.string("noResults") : this.string("results", { count });
+  }
+
+  #handleFilter = {
+    handleEvent: () => this.#resultsAnnouncement.start(),
+    capture: true,
+  };
+
   #dispatchSearch() {
+    this.#resultsAnnouncement.start();
     this.dispatchEvent(new Event("search", { bubbles: true, composed: true }));
   }
 
@@ -298,6 +316,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
   }
 
   #pick(option: UseOption, trigger: KeyboardEvent | MouseEvent) {
+    this.#resultsAnnouncement.stop();
     const pick = new UsePickEvent(trigger);
 
     if (option.dispatchEvent(pick)) {
@@ -315,6 +334,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
     this.open = open;
 
     if (!open) {
+      this.#resultsAnnouncement.stop();
       this.activeOption = null;
     }
   }
@@ -349,6 +369,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
 
     if (records.some((record) => this.#isOptionMutation(record))) {
       this.#listboxController?.optionsChanged();
+      this.#resultsAnnouncement.resultsChanged();
     }
   }
 
@@ -399,7 +420,12 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
           aria-label=${searchPlaceholder}
           placeholder=${searchPlaceholder}
         />
-        <slot name="tabs"></slot>
+        <slot
+          name="tabs"
+          @click=${this.#handleFilter}
+          @input=${this.#handleFilter}
+          @change=${this.#handleFilter}
+        ></slot>
         <div id="listbox" part="listbox" role="listbox">
           <slot @slotchange=${this.#handleDefaultSlotChange}></slot>
         </div>
