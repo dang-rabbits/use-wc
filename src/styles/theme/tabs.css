@@ -3,8 +3,7 @@
    this is imported after `button.css` and replaces its fill, border and shadow.
 
    The indicator is the tab's own border on the side facing the panel, transparent until selected.
-   Forced colors would paint a transparent border, so there it takes the page color instead. The
-   track is an inset shadow on the list, which leaves the indicator free to cover it.
+   The track is an inset shadow on the list, which leaves the indicator free to cover it.
 
    The element underlines the selected tab when there's no theme; the indicator replaces that.
 
@@ -14,6 +13,7 @@
    `nav.tabs` gives links to other pages the same look, with no element or script: they stay links
    in a navigation landmark, and `aria-current` marks the current page's. Links can sit directly in
    the nav or in a `ul`/`ol`, whose bullets and indentation are dropped so both render the same.
+   The shared rule sets the button family's own layout and type, which a link doesn't have.
 
    `::part()` can't sit inside the `:is()` that a nested `use-theme-escape &` produces, so each
    part rule has its own standalone `use-theme-escape` twin that reverts it. */
@@ -23,6 +23,15 @@
     --usewc-local-tabs-background: transparent;
     --usewc-local-tabs-indicator: transparent;
 
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--usewc-layout-button-base-gap);
+    font-family: var(--usewc-font-button-family);
+    font-size: var(--usewc-font-button-base-size);
+    font-weight: var(--usewc-font-button-weight);
+    line-height: var(--usewc-layout-button-line-height);
+    white-space: nowrap;
     margin: 0;
     padding-block: var(--usewc-layout-tabs-padding-block);
     padding-inline: var(--usewc-layout-tabs-padding-inline);
@@ -45,66 +54,20 @@
       --usewc-local-tabs-indicator: var(--usewc-color-tabs-indicator);
     }
 
-    @media (forced-colors: active) {
-      --usewc-local-tabs-indicator: Canvas;
-
-      &:is([aria-selected="true"], [aria-current]:not([aria-current="false"])) {
-        --usewc-local-tabs-indicator: Highlight;
-      }
-    }
-
     use-theme-escape & {
       all: revert-layer;
     }
   }
 
-  nav.tabs a:not([class*="appearance-"]) {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: var(--usewc-layout-button-base-gap);
-    font-family: var(--usewc-font-button-family);
-    font-size: var(--usewc-font-button-base-size);
-    font-weight: var(--usewc-font-button-weight);
-    line-height: var(--usewc-layout-button-line-height);
-    white-space: nowrap;
-
-    use-theme-escape & {
-      all: revert-layer;
-    }
-  }
-
-  nav.tabs {
+  :is(nav.tabs, nav.tabs > :is(ul, ol), nav.tabs > :is(ul, ol) > li) {
     display: flex;
     gap: var(--usewc-layout-tabs-gap);
-    overflow: auto;
-    box-shadow: inset 0 calc(-1 * var(--usewc-layout-tabs-track)) var(--usewc-color-tabs-track);
-    scrollbar-width: thin;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 
     use-theme-escape & {
       all: revert-layer;
-    }
-
-    > :is(ul, ol) {
-      display: flex;
-      gap: var(--usewc-layout-tabs-gap);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-
-      > li {
-        display: flex;
-        flex: none;
-        margin: 0;
-
-        use-theme-escape & {
-          all: revert-layer;
-        }
-      }
-
-      use-theme-escape & {
-        all: revert-layer;
-      }
     }
   }
 
@@ -121,8 +84,10 @@
     }
   }
 
-  use-tabs::part(tablist) {
+  use-tabs::part(tablist),
+  nav.tabs {
     gap: var(--usewc-layout-tabs-gap);
+    overflow: auto;
     box-shadow: inset 0 calc(-1 * var(--usewc-layout-tabs-track)) var(--usewc-color-tabs-track);
     scrollbar-width: thin;
   }

@@ -122,6 +122,23 @@ describe("nav.tabs", () => {
     expect(top("current")).toBe(top("other"));
   });
 
+  it("scrolls links that don't fit instead of squeezing them", () => {
+    render(html`
+      <nav id="nav" class="tabs" aria-label="Example" style="inline-size: 120px">
+        <ul>
+          <li><a id="current" href="#current" aria-current="page">Current page</a></li>
+          <li><a id="other" href="#other">Other page</a></li>
+        </ul>
+      </nav>
+    `);
+    const nav = document.getElementById("nav")!;
+    const other = document.getElementById("other")!;
+
+    expect(nav.scrollWidth).toBeGreaterThan(nav.clientWidth);
+    expect(nav.scrollHeight).toBe(nav.clientHeight);
+    expect(other.scrollWidth).toBe(other.clientWidth);
+  });
+
   it("leaves links inside use-theme-escape alone", () => {
     render(html`
       <use-theme-escape>
