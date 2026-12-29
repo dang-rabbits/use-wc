@@ -1,0 +1,134 @@
+/* Tabs — `use-tabs.ts` lays out the tab list and its panel; this layer draws the hairline track,
+   the text tabs and the selected tab's indicator. The tabs are the author's own `<button>`s, so
+   this is imported after `button.css` and replaces its fill, border and shadow.
+
+   The indicator is the tab's own border on the side facing the panel, transparent until selected.
+   The track is an inset shadow on the list, which leaves the indicator free to cover it.
+
+   The element underlines the selected tab when there's no theme; the indicator replaces that.
+
+   The list scrolls when its tabs don't fit, which would clip an outset focus ring, so a tab's
+   ring is drawn inside it.
+
+   `nav.tabs` gives links to other pages the same look, with no element or script: they stay links
+   in a navigation landmark, and `aria-current` marks the current page's. Links can sit directly in
+   the nav or in a `ul`/`ol`, whose bullets and indentation are dropped so both render the same.
+   The shared rule sets the button family's own layout and type, which a link doesn't have.
+
+   `::part()` can't sit inside the `:is()` that a nested `use-theme-escape &` produces, so each
+   part rule has its own standalone `use-theme-escape` twin that reverts it. */
+@layer use-theme.tabs {
+  :is(use-tabs > button[aria-controls], nav.tabs a):not([class*="appearance-"]) {
+    --usewc-local-tabs-text: var(--usewc-color-tabs-text-static);
+    --usewc-local-tabs-background: transparent;
+    --usewc-local-tabs-indicator: transparent;
+
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--usewc-layout-button-base-gap);
+    font-family: var(--usewc-font-button-family);
+    font-size: var(--usewc-font-button-base-size);
+    font-weight: var(--usewc-font-button-weight);
+    line-height: var(--usewc-layout-button-line-height);
+    white-space: nowrap;
+    margin: 0;
+    padding-block: var(--usewc-layout-tabs-padding-block);
+    padding-inline: var(--usewc-layout-tabs-padding-inline);
+    color: var(--usewc-local-tabs-text);
+    background: var(--usewc-local-tabs-background);
+    border: 0 solid var(--usewc-local-tabs-indicator);
+    border-block-end-width: var(--usewc-layout-tabs-indicator);
+    border-radius: var(--usewc-effect-tabs-border-radius) var(--usewc-effect-tabs-border-radius) 0 0;
+    box-shadow: none;
+    text-decoration: none;
+    outline-offset: calc(-1 * var(--usewc-effect-outline-size));
+
+    &:hover:not(:disabled, [aria-disabled="true"]) {
+      --usewc-local-tabs-text: var(--usewc-color-tabs-text-hover);
+      --usewc-local-tabs-background: var(--usewc-color-tabs-background-hover);
+    }
+
+    &:is([aria-selected="true"], [aria-current]:not([aria-current="false"])) {
+      --usewc-local-tabs-text: var(--usewc-color-tabs-text-selected);
+      --usewc-local-tabs-indicator: var(--usewc-color-tabs-indicator);
+    }
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  :is(nav.tabs, nav.tabs > :is(ul, ol), nav.tabs > :is(ul, ol) > li) {
+    display: flex;
+    gap: var(--usewc-layout-tabs-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-tabs[orientation="vertical"] > button[aria-controls]:not([class*="appearance-"]) {
+    justify-content: start;
+    border-block-end-width: 0;
+    border-inline-end-width: var(--usewc-layout-tabs-indicator);
+    border-radius: 0;
+    border-start-start-radius: var(--usewc-effect-tabs-border-radius);
+    border-end-start-radius: var(--usewc-effect-tabs-border-radius);
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-tabs::part(tablist),
+  nav.tabs {
+    gap: var(--usewc-layout-tabs-gap);
+    overflow: auto;
+    box-shadow: inset 0 calc(-1 * var(--usewc-layout-tabs-track)) var(--usewc-color-tabs-track);
+    scrollbar-width: thin;
+  }
+
+  use-tabs::part(panel) {
+    padding-block-start: var(--usewc-layout-tabs-panel-gap);
+  }
+
+  use-tabs[orientation="vertical"]::part(tablist) {
+    box-shadow: inset calc(-1 * var(--usewc-layout-tabs-track)) 0 var(--usewc-color-tabs-track);
+  }
+
+  use-tabs[orientation="vertical"]:dir(rtl)::part(tablist) {
+    box-shadow: inset var(--usewc-layout-tabs-track) 0 var(--usewc-color-tabs-track);
+  }
+
+  use-tabs[orientation="vertical"]::part(panel) {
+    padding-block-start: 0;
+    padding-inline-start: var(--usewc-layout-tabs-panel-gap);
+  }
+
+  use-tabs > [role="tabpanel"]:not([class*="appearance-"]):focus-visible {
+    outline: var(--usewc-effect-outline-size) var(--usewc-effect-outline-style) var(--usewc-color-outline);
+    outline-offset: var(--usewc-effect-outline-offset);
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-theme-escape use-tabs::part(tablist),
+  use-theme-escape use-tabs::part(panel) {
+    all: revert-layer;
+  }
+
+  use-theme-escape use-tabs[orientation="vertical"]::part(tablist),
+  use-theme-escape use-tabs[orientation="vertical"]::part(panel) {
+    all: revert-layer;
+  }
+
+  use-theme-escape use-tabs[orientation="vertical"]:dir(rtl)::part(tablist) {
+    all: revert-layer;
+  }
+}

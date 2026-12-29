@@ -362,11 +362,6 @@ export const Link: Story = {
           <li><a href="#">Help</a></li>
         </ul>
       </nav>
-      <div role="tablist" aria-label="Example tabs">
-        <a href="#" role="tab">One</a>
-        <a href="#" role="tab">Two</a>
-        <a href="#" role="tab">Three</a>
-      </div>
     </div>
   `,
 };
@@ -382,6 +377,24 @@ export const Breadcrumb: Story = {
         <li><a href="#">Projects</a></li>
         <li><a href="#" aria-current="page">Website redesign</a></li>
       </ol>
+    </nav>
+  `,
+};
+
+/**
+ * `nav.tabs` gives links to other pages the look of `use-tabs`. They stay ordinary links in a navigation landmark, so Tab moves between them and "Open in new tab" works; `aria-current="page"` marks the current one. Wrap them in a `ul` so screen readers announce the item count; bare links render the same way. To switch panels within a page, use `use-tabs`.
+ */
+export const NavigationTabs: Story = {
+  name: "Navigation tabs",
+  render: () => html`
+    <nav class="tabs" aria-label="Project">
+      <ul>
+        <li><a href="#">Overview</a></li>
+        <li>
+          <a href="#" aria-current="page">Activity <use-badge>3</use-badge></a>
+        </li>
+        <li><a href="#">Settings</a></li>
+      </ul>
     </nav>
   `,
 };
