@@ -39,6 +39,7 @@
 @import "./theme/dialog.css";
 @import "./theme/popover.css";
 @import "./theme/anchored.css";
+@import "./theme/tooltip.css";
 @import "./theme/layout.css";
 @import "./theme/pattern.css";
 @import "./theme/prose.css";

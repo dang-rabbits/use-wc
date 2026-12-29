@@ -652,6 +652,24 @@
   --usewc-color-popover-menu-item-text-hover: var(--usewc-color-button-base-text-static);
   --usewc-color-popover-menu-item-text-focus: var(--usewc-color-button-base-text-static);
 
+  /* Tooltip — dark in both color schemes, so a small hint stands apart from menus and surfaces. On a
+     light page the border only shows in forced colors; on a dark one it sets the tooltip apart. */
+  --usewc-layout-tooltip-anchor-offset: var(--usewc-layout-surface-anchor-offset);
+  --usewc-layout-tooltip-padding-block: var(--usewc-space-4);
+  --usewc-layout-tooltip-padding-inline: var(--usewc-space-8);
+  --usewc-layout-tooltip-border: var(--usewc-space-1);
+  --usewc-layout-tooltip-line-height: var(--usewc-line-height-20);
+  --usewc-layout-tooltip-max-size: 20rem;
+  --usewc-color-tooltip-background: var(--usewc-color-gray-800);
+  --usewc-color-tooltip-border: var(--usewc-color-transparent);
+  --usewc-color-tooltip-text: var(--usewc-color-white);
+  --usewc-color-tooltip-shortcut: var(--usewc-color-gray-300);
+  --usewc-font-tooltip-size: var(--usewc-font-size-12);
+  --usewc-font-tooltip-weight: var(--usewc-font-weight-medium);
+  --usewc-font-tooltip-shortcut-family: var(--usewc-font-family-monospace);
+  --usewc-effect-tooltip-border-radius: var(--usewc-effect-border-radius-4);
+  --usewc-effect-tooltip-shadow: var(--usewc-effect-surface-shadow);
+
   /* Inline code */
   --usewc-layout-code-padding-inline: var(--usewc-space-4);
   --usewc-layout-code-padding-block: var(--usewc-space-none);
@@ -961,6 +979,9 @@
     --usewc-effect-surface-shadow: 0 1px 2px oklch(0% 0 0 / 0.3), 0 8px 24px oklch(0% 0 0 / 0.32);
     --usewc-color-popover-menu-header-text: var(--usewc-color-graphite-400);
     --usewc-color-popover-menu-shortcut: var(--usewc-color-graphite-400);
+    --usewc-color-tooltip-background: var(--usewc-color-graphite-950);
+    --usewc-color-tooltip-border: var(--usewc-color-graphite-700);
+    --usewc-color-tooltip-shortcut: var(--usewc-color-graphite-400);
     /* "Super light" can't float up on a dark page — hold the primary's hue and chroma
        but drop the lightness so the tint reads as a dark primary wash instead. */
     --usewc-color-grid-row-background-selected: oklch(from var(--usewc-color-brand-primary) 0.34 0.055 h);

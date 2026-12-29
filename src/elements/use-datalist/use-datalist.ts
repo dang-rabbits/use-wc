@@ -109,8 +109,9 @@ import type { UseOption } from "../use-option/use-option";
  * @attr popover - The native attribute. Makes the list a popup anchored to the input instead of
  * always showing it in the page flow.
  * @attr anchortarget - Id of the element to anchor to instead of the input.
- * @attr anchoralign `"<block> <inline>"`, each `"start" | "end"`: Aligns the list relative to its
- * anchor. Defaults to `"end start"`, below the anchor with inline-start edges aligned.
+ * @attr anchoralign `"<block> <inline>"`, `"start" | "end"` for the block side and `"start" |
+ * "center" | "end"` for the inline alignment: Aligns the list relative to its anchor. Defaults to
+ * `"end start"`, below the anchor with inline-start edges aligned.
  */
 @customElement("use-datalist")
 export class UseDatalist extends AnchoredPopoverElement(LitElement, "--usewc-datalist") {

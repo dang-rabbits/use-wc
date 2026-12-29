@@ -33,9 +33,9 @@ import { anchorPositioningStyles } from "../../utils/anchor-positioning-styles";
  * @slot default - A single `<dialog>` or `[popover]` element to position. Only the first element
  * child is anchored; anything after it is ignored.
  * @attr target - Id of the element to anchor to, resolved in use-anchored's own tree.
- * @attr anchoralign `"<block> <inline>"`, each `"start" | "end"`: Aligns the wrapped element
- * relative to its anchor. Defaults to `"end start"` — below the anchor, inline-start edges
- * aligned.
+ * @attr anchoralign `"<block> <inline>"`, `"start" | "end"` for the block side and `"start" |
+ * "center" | "end"` for the inline alignment: Aligns the wrapped element relative to its anchor.
+ * Defaults to `"end start"` — below the anchor, inline-start edges aligned.
  */
 @customElement("use-anchored")
 export class UseAnchored extends LitElement {

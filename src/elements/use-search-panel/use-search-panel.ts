@@ -93,8 +93,9 @@ const OWN_SLOTS = new Set(["trigger", "tabs"]);
  * @fires use-pick - A `UsePickEvent` fired on the chosen `use-option`, bubbling, with the modifier
  * keys held. Cancel it to keep the panel open and leave a link in the option unfollowed.
  * @fires search - Fired on every change to the search text; read it from `query`.
- * @attr anchoralign `"<block> <inline>"`, each `"start" | "end"`: Aligns the panel relative to the
- * trigger. Defaults to `"end start"`, below the trigger with inline-start edges aligned.
+ * @attr anchoralign `"<block> <inline>"`, `"start" | "end"` for the block side and `"start" |
+ * "center" | "end"` for the inline alignment: Aligns the panel relative to the trigger. Defaults to
+ * `"end start"`, below the trigger with inline-start edges aligned.
  */
 @customElement("use-search-panel")
 export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) {

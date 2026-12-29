@@ -13,8 +13,9 @@ export declare class AnchoredPopoverElementInterface {
    */
   anchortarget?: string;
   /**
-   * `"<block> <inline>"`, each `"start" | "end"`: aligns the popover relative to its anchor.
-   * Defaults to `"end start"`, below the anchor with inline-start edges aligned.
+   * `"<block> <inline>"`, `"start" | "end"` for the block side and `"start" | "center" | "end"` for
+   * the inline alignment: aligns the popover relative to its anchor. Defaults to `"end start"`,
+   * below the anchor with inline-start edges aligned.
    */
   anchoralign: string;
   /** The element's `ElementInternals`. The mixin attaches them, so the element must not. */
