@@ -161,8 +161,9 @@ function cloneNodes(nodes: Node[]) {
  * @fires input - Fired when a pick or `clear()` changes the value.
  * @fires change - Fired after `input` when a pick or `clear()` changes the value.
  * @fires search - Fired on every change to the search text; read it from `query`.
- * @attr anchoralign `"<block> <inline>"`, each `"start" | "end"`: Aligns the panel relative to the
- * trigger. Defaults to `"end start"`, below the trigger with inline-start edges aligned.
+ * @attr anchoralign `"<block> <inline>"`, `"start" | "end"` for the block side and `"start" |
+ * "center" | "end"` for the inline alignment: Aligns the panel relative to the trigger. Defaults to
+ * `"end start"`, below the trigger with inline-start edges aligned.
  */
 @customElement("use-select-panel-input")
 export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, strings) {

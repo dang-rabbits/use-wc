@@ -1,0 +1,33 @@
+/* Tooltip — use-tooltip.ts ships plain system-color defaults and all of its positioning. This layer
+   only adds the compact, dark look. `popover.css` excludes `use-tooltip`, so none of the
+   surface chrome applies here. The margin is on both block edges so the gap survives a flip to the
+   other side of the target. */
+@layer use-theme.tooltip {
+  use-tooltip {
+    max-inline-size: min(var(--usewc-layout-tooltip-max-size), 100%);
+    margin: var(--usewc-layout-tooltip-anchor-offset) 0;
+    border: var(--usewc-layout-tooltip-border) solid var(--usewc-color-tooltip-border);
+    border-radius: var(--usewc-effect-tooltip-border-radius);
+    padding: var(--usewc-layout-tooltip-padding-block) var(--usewc-layout-tooltip-padding-inline);
+    background: var(--usewc-color-tooltip-background);
+    box-shadow: var(--usewc-effect-tooltip-shadow);
+    color: var(--usewc-color-tooltip-text);
+    font-size: var(--usewc-font-tooltip-size);
+    font-weight: var(--usewc-font-tooltip-weight);
+    line-height: var(--usewc-layout-tooltip-line-height);
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+
+    kbd {
+      margin-inline-start: var(--usewc-layout-tooltip-padding-block);
+      font-family: var(--usewc-font-tooltip-shortcut-family);
+      color: var(--usewc-color-tooltip-shortcut);
+
+      use-theme-escape & {
+        all: revert-layer;
+      }
+    }
+  }
+}

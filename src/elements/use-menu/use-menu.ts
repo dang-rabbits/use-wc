@@ -98,8 +98,9 @@ const TABBABLE_SELECTOR = `
  * @attr anchortarget - Id of the element to anchor to, resolved in the menu's own tree. Falls
  * back to whichever discovered invoker opened the menu, or the menu's previous sibling when
  * there's no invoker at all, when unset.
- * @attr anchoralign `"<block> <inline>"`, each `"start" | "end"`: Aligns the menu relative to
- * its anchor. Defaults to `"end start"` — below the anchor, inline-start edges aligned.
+ * @attr anchoralign `"<block> <inline>"`, `"start" | "end"` for the block side and `"start" |
+ * "center" | "end"` for the inline alignment: Aligns the menu relative to its anchor. Defaults to
+ * `"end start"` — below the anchor, inline-start edges aligned.
  */
 @customElement("use-menu")
 export class UseMenu extends AnchoredPopoverElement(LitElement, "--usewc-menu") {

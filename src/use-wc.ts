@@ -33,4 +33,5 @@ export * from "./elements/use-selectedcontent/use-selectedcontent";
 export * from "./elements/use-select-panel-input/use-select-panel-input";
 export * from "./elements/use-search-panel/use-search-panel";
 export * from "./elements/use-tabs/use-tabs";
+export * from "./elements/use-tooltip/use-tooltip";
 export { UsePickEvent } from "./utils/use-pick-event";

@@ -2,7 +2,9 @@ import { unsafeCSS } from "lit";
 import type { CSSResult } from "lit";
 
 const ANCHORALIGN_POSITION_AREAS: Record<string, string> = {
+  "end center": "block-end span-all",
   "end end": "block-end span-inline-start",
+  "start center": "block-start span-all",
   "start start": "block-start span-inline-end",
   "start end": "block-start span-inline-start",
 };
