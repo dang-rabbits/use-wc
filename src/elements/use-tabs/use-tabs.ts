@@ -46,7 +46,8 @@ export class UseTabChangeEvent extends Event {
  * last. Disabled tabs are skipped. Moving to a tab selects it, unless `activation="manual"` leaves
  * that to <kbd>Enter</kbd> or <kbd>Space</kbd>, which suits panels that are slow to load.
  *
- * Tabs that go to another page are links: put them in a `<nav>` instead.
+ * Tabs that go to another page are links: put them in a `<nav class="tabs">` instead, which the
+ * design system gives the same look.
  *
  * @slot - The tabs and their panels
  * @csspart tablist - The row or column of tabs

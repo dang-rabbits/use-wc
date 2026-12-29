@@ -11,10 +11,14 @@
    The list scrolls when its tabs don't fit, which would clip an outset focus ring, so a tab's
    ring is drawn inside it.
 
+   `nav.tabs` gives links to other pages the same look, with no element or script: they stay links
+   in a navigation landmark, and `aria-current` marks the current page's. Links can sit directly in
+   the nav or in a `ul`/`ol`, whose bullets and indentation are dropped so both render the same.
+
    `::part()` can't sit inside the `:is()` that a nested `use-theme-escape &` produces, so each
    part rule has its own standalone `use-theme-escape` twin that reverts it. */
 @layer use-theme.tabs {
-  use-tabs > button[aria-controls]:not([class*="appearance-"]) {
+  :is(use-tabs > button[aria-controls], nav.tabs a):not([class*="appearance-"]) {
     --usewc-local-tabs-text: var(--usewc-color-tabs-text-static);
     --usewc-local-tabs-background: transparent;
     --usewc-local-tabs-indicator: transparent;
@@ -36,7 +40,7 @@
       --usewc-local-tabs-background: var(--usewc-color-tabs-background-hover);
     }
 
-    &[aria-selected="true"] {
+    &:is([aria-selected="true"], [aria-current]:not([aria-current="false"])) {
       --usewc-local-tabs-text: var(--usewc-color-tabs-text-selected);
       --usewc-local-tabs-indicator: var(--usewc-color-tabs-indicator);
     }
@@ -44,13 +48,63 @@
     @media (forced-colors: active) {
       --usewc-local-tabs-indicator: Canvas;
 
-      &[aria-selected="true"] {
+      &:is([aria-selected="true"], [aria-current]:not([aria-current="false"])) {
         --usewc-local-tabs-indicator: Highlight;
       }
     }
 
     use-theme-escape & {
       all: revert-layer;
+    }
+  }
+
+  nav.tabs a:not([class*="appearance-"]) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--usewc-layout-button-base-gap);
+    font-family: var(--usewc-font-button-family);
+    font-size: var(--usewc-font-button-base-size);
+    font-weight: var(--usewc-font-button-weight);
+    line-height: var(--usewc-layout-button-line-height);
+    white-space: nowrap;
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  nav.tabs {
+    display: flex;
+    gap: var(--usewc-layout-tabs-gap);
+    overflow: auto;
+    box-shadow: inset 0 calc(-1 * var(--usewc-layout-tabs-track)) var(--usewc-color-tabs-track);
+    scrollbar-width: thin;
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+
+    > :is(ul, ol) {
+      display: flex;
+      gap: var(--usewc-layout-tabs-gap);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      > li {
+        display: flex;
+        flex: none;
+        margin: 0;
+
+        use-theme-escape & {
+          all: revert-layer;
+        }
+      }
+
+      use-theme-escape & {
+        all: revert-layer;
+      }
     }
   }
 

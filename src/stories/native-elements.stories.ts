@@ -382,6 +382,24 @@ export const Breadcrumb: Story = {
 };
 
 /**
+ * `nav.tabs` gives links to other pages the look of `use-tabs`. They stay ordinary links in a navigation landmark, so Tab moves between them and "Open in new tab" works; `aria-current="page"` marks the current one. Wrap them in a `ul` so screen readers announce the item count; bare links render the same way. To switch panels within a page, use `use-tabs`.
+ */
+export const NavigationTabs: Story = {
+  name: "Navigation tabs",
+  render: () => html`
+    <nav class="tabs" aria-label="Project">
+      <ul>
+        <li><a href="#">Overview</a></li>
+        <li>
+          <a href="#" aria-current="page">Activity <use-badge>3</use-badge></a>
+        </li>
+        <li><a href="#">Settings</a></li>
+      </ul>
+    </nav>
+  `,
+};
+
+/**
  * `nav.sidebar` adds hover background, rounded corners, and its own padding to each `a`. It doesn't require `use-pattern`, so a plain text link works the same as one with an icon, title and badge row inside it.
  *
  * With `use-pattern.entry.compact`, the row layout, avatar rail and trailing badge alignment come from the pattern unchanged: `.compact` steps `.entry`'s density down for a nav-sized row, and `.flush` drops `use-pattern`'s own outer inset so it doesn't double up with the anchor's padding.

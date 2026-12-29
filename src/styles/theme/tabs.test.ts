@@ -60,3 +60,78 @@ describe("tabs", () => {
     expect(tabStyle("first").borderInlineEndStyle).toBe("outset");
   });
 });
+
+describe("nav.tabs", () => {
+  const links = html`
+    <a id="current" href="#current" aria-current="page">Current</a>
+    <a id="other" href="#other" aria-current="false">Other</a>
+  `;
+
+  function linkStyle(id: string) {
+    return getComputedStyle(document.getElementById(id)!);
+  }
+
+  it("marks only the current link with the indicator", () => {
+    render(html`<nav class="tabs" aria-label="Example">${links}</nav>`);
+
+    expect(linkStyle("current").borderBlockEndWidth).toBe("2px");
+    expect(linkStyle("current").borderBlockEndColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(linkStyle("other").borderBlockEndColor).toBe("rgba(0, 0, 0, 0)");
+    expect(linkStyle("other").textDecorationLine).toBe("none");
+  });
+
+  it("matches the look of a use-tabs tab", async () => {
+    render(html`
+      <use-tabs aria-label="Example">${children}</use-tabs>
+      <nav class="tabs" aria-label="Example">${links}</nav>
+    `);
+    await settleTabs();
+
+    for (const [tab, link] of [
+      ["first", "current"],
+      ["second", "other"],
+    ]) {
+      for (const property of [
+        "color",
+        "backgroundColor",
+        "borderBlockEndColor",
+        "borderStartStartRadius",
+        "fontSize",
+        "fontWeight",
+        "height",
+        "paddingInlineStart",
+      ] as const) {
+        expect(linkStyle(link)[property], property).toBe(tabStyle(tab)[property]);
+      }
+    }
+  });
+
+  it("renders links in a list the same way", () => {
+    render(html`
+      <nav class="tabs" aria-label="Example">
+        <ul id="list">
+          <li><a id="current" href="#current" aria-current="page">Current</a></li>
+          <li><a id="other" href="#other">Other</a></li>
+        </ul>
+      </nav>
+    `);
+    const top = (id: string) => document.getElementById(id)!.getBoundingClientRect().top;
+
+    expect(linkStyle("list").listStyleType).toBe("none");
+    expect(linkStyle("list").paddingInlineStart).toBe("0px");
+    expect(top("current")).toBe(top("other"));
+  });
+
+  it("leaves links inside use-theme-escape alone", () => {
+    render(html`
+      <use-theme-escape>
+        <nav id="nav" class="tabs" aria-label="Example">${links}</nav>
+      </use-theme-escape>
+    `);
+
+    expect(linkStyle("nav").display).toBe("block");
+    expect(linkStyle("nav").boxShadow).toBe("none");
+    expect(linkStyle("current").borderBlockEndWidth).toBe("0px");
+    expect(linkStyle("current").display).toBe("inline");
+  });
+});
