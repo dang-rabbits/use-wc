@@ -34,4 +34,6 @@ export * from "./elements/use-select-panel-input/use-select-panel-input";
 export * from "./elements/use-search-panel/use-search-panel";
 export * from "./elements/use-tabs/use-tabs";
 export * from "./elements/use-tooltip/use-tooltip";
+export * from "./elements/use-announce/use-announce";
+export { announce, type AnnounceOptions } from "./utils/announce";
 export { UsePickEvent } from "./utils/use-pick-event";

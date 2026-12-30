@@ -30,3 +30,4 @@ import "./use-select-panel-input/use-select-panel-input";
 import "./use-search-panel/use-search-panel";
 import "./use-tabs/use-tabs";
 import "./use-tooltip/use-tooltip";
+import "./use-announce/use-announce";

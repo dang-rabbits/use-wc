@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { UseListboxInput } from "./use-listbox-input";
 import { UseOption } from "../use-option/use-option";
 import { html } from "lit";
+import { announce } from "../../utils/announce";
 
 const meta: Meta<UseListboxInput> = {
   component: "use-listbox-input",
@@ -178,13 +179,10 @@ export const FormMultipleValues: Story = {
 
 const fruits = ["Apple", "Apricot", "Banana", "Blueberry", "Cherry", "Grape", "Mango", "Peach"];
 
-const statusTimers = new WeakMap<Element, number>();
-
 function filterOptions(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
   const query = input.value.trim().toLowerCase();
   const listbox = document.getElementById(input.getAttribute("aria-controls") ?? "");
-  const status = listbox?.nextElementSibling;
   let results = 0;
 
   for (const option of listbox?.querySelectorAll<UseOption>("use-option") ?? []) {
@@ -193,23 +191,11 @@ function filterOptions(event: Event) {
     results += matches ? 1 : 0;
   }
 
-  if (!status) {
-    return;
+  if (results === 0) {
+    announce("No results");
+  } else {
+    announce(`${results} ${results === 1 ? "result" : "results"}`);
   }
-
-  window.clearTimeout(statusTimers.get(status));
-  statusTimers.set(
-    status,
-    window.setTimeout(() => {
-      if (!query) {
-        status.textContent = "";
-      } else if (results === 0) {
-        status.textContent = "No results";
-      } else {
-        status.textContent = `${results} ${results === 1 ? "result" : "results"}`;
-      }
-    }, 500),
-  );
 }
 
 /**
@@ -218,9 +204,9 @@ function filterOptions(event: Event) {
  * whatever the search, so a pick is never posted out of sight and can always be reviewed or
  * removed. Both controls have visible labels. The search field and the listbox are separate tab
  * stops, so keyboard users type, press Tab, then arrow through the matches. The search field
- * names the listbox it filters with `aria-controls`, and a `role="status"` region announces how
- * many options match, once typing pauses, since the list changing isn't announced on its own
- * (WCAG 4.1.3 Status Messages). For filtering with focus staying in the search field the whole
+ * names the listbox it filters with `aria-controls`, and the `announce` function tells screen
+ * reader users how many options match, once typing pauses, since the list changing isn't announced
+ * on its own (WCAG 4.1.3 Status Messages). For filtering with focus staying in the search field the whole
  * time, use `use-datalist`.
  */
 export const Filtered: Story = {
@@ -236,7 +222,6 @@ export const Filtered: Story = {
     <use-listbox-input id="${context.id}-fruits" name="fruits" multiple>
       ${fruits.map((fruit) => html`<use-option value=${fruit.toLowerCase()}>${fruit}</use-option>`)}
     </use-listbox-input>
-    <p role="status"></p>
   `,
 };
 
