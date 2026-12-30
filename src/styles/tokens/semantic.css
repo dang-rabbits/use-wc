@@ -839,6 +839,21 @@
   --usewc-color-alert-danger-border: var(--usewc-color-red-200);
   --usewc-color-alert-danger-icon: var(--usewc-color-red-600);
 
+  /* Toast — an alert floating above the page. The alert's own tone, border and padding are kept; this
+     adds the opaque surface behind its wash, the shadow and the dismiss button. */
+  --usewc-layout-toaster-gap: var(--usewc-space-8);
+  --usewc-layout-toaster-max-size: 26rem;
+  --usewc-layout-toast-close-size: var(--usewc-space-24);
+  --usewc-layout-toast-close-gap: var(--usewc-space-8);
+  --usewc-color-toast-background: var(--usewc-color-surface-background);
+  --usewc-color-toast-close-text: var(--usewc-color-document-text-muted);
+  --usewc-color-toast-close-text-hover: var(--usewc-color-document-text);
+  --usewc-color-toast-close-background-hover: oklch(from var(--usewc-color-document-text) l c h / 0.08);
+  --usewc-effect-toast-border-radius: var(--usewc-effect-alert-border-radius);
+  --usewc-effect-toast-close-border-radius: var(--usewc-effect-border-radius-4);
+  --usewc-effect-toast-shadow: var(--usewc-effect-surface-shadow);
+  --usewc-effect-toast-transition-duration: var(--usewc-effect-surface-transition-duration);
+
   /* Surface — the visible chrome for a surface host (background/border/radius/shadow), the
      backdrop behind a modal `<dialog>` (non-modal `[popover]` keeps its transparent UA
      backdrop), and the gap an anchored surface keeps from its anchor. `-padding` is the inset a

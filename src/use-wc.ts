@@ -35,5 +35,8 @@ export * from "./elements/use-search-panel/use-search-panel";
 export * from "./elements/use-tabs/use-tabs";
 export * from "./elements/use-tooltip/use-tooltip";
 export * from "./elements/use-announce/use-announce";
+export { UseToast, type ToastDuration } from "./elements/use-toaster/use-toast";
+export * from "./elements/use-toaster/use-toaster";
 export { announce, type AnnounceOptions } from "./utils/announce";
+export { toast, type ToastAction, type ToastOptions, type ToastTone } from "./utils/toast";
 export { UsePickEvent } from "./utils/use-pick-event";

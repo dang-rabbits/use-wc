@@ -13,7 +13,8 @@ export interface AnnounceOptions {
 
 const announcers = new WeakMap<Element, UseAnnounce>();
 
-function focusedElement() {
+/** The focused element, looked up through shadow roots. */
+export function focusedElement() {
   let focused = document.activeElement;
 
   while (focused?.shadowRoot?.activeElement) {
@@ -28,14 +29,20 @@ function renderedParent(node: Node): Node | null {
   return slot ?? (node instanceof ShadowRoot ? node.host : node.parentNode);
 }
 
-function openModal(from: Element | null): Element | null {
-  for (let node: Node | null = from; node; node = renderedParent(node)) {
-    if (node instanceof Element && node.matches("dialog:modal")) {
-      return node;
+/** The closest open modal dialog around `node`, looked up through slots and shadow roots. */
+export function modalAround(node: Node | null): Element | null {
+  for (let current = node; current; current = renderedParent(current)) {
+    if (current instanceof Element && current.matches("dialog:modal")) {
+      return current;
     }
   }
 
-  return Array.from(document.querySelectorAll("dialog:modal")).at(-1) ?? null;
+  return null;
+}
+
+/** The open modal dialog around `from`, otherwise the last one in the page. */
+export function openModal(from: Element | null): Element | null {
+  return modalAround(from) ?? Array.from(document.querySelectorAll("dialog:modal")).at(-1) ?? null;
 }
 
 function announcerIn(container: Element) {

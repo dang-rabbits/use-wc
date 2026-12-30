@@ -21,7 +21,12 @@ Your server never renders those attributes, so the next morph removes them. The 
 
 What's left are the few attributes that have to sit on a node you rendered. Every `use-wc` element records them in one shared registry, and the `use-wc/morph` hooks read it so your morphing library leaves exactly those attributes alone. Without a hook, the elements write them again the next time they look at the node, such as when the panel opens, but a hook keeps them from going missing at all.
 
-The one element `use-wc` adds to your page is the `<use-announce>` behind the `announce` function, at the end of `<body>` and of an open modal `<dialog>`. A morph can remove it: the next message adds it again.
+Two functions add elements to your page, both at the end of `<body>` and of an open modal `<dialog>`:
+
+- `announce` adds a `<use-announce>`. A morph can remove it: the next message adds it again.
+- `toast` adds a `<use-toast>` to your page's `<use-toaster>`, or to one it adds. If a morph removes a toast that's still open, it's put back with the time it had left.
+
+A `<use-toast>` your server renders stays in the page, hidden, after it closes, so a morph with the same markup doesn't show it again. It shows again when a morph changes its text.
 
 ## Try it
 
@@ -66,6 +71,45 @@ import { preserveForTurbo } from "use-wc/morph";
 
 preserveForTurbo();
 ```
+
+#### Toasts
+
+Define a stream action that calls the `toast` function, once, where you set Turbo up:
+
+```js
+import { StreamActions } from "@hotwired/turbo";
+import { toast } from "use-wc";
+
+StreamActions.toast = function () {
+  toast(this.templateContent, { tone: this.getAttribute("tone") });
+};
+```
+
+Then any stream can show a toast. The template's content goes inside the toast's `use-pattern.alert`:
+
+```html
+<turbo-stream action="toast" tone="success">
+  <template><p>Invoice sent</p></template>
+</turbo-stream>
+```
+
+The page doesn't need a `<use-toaster>`. The toast shows inside an open modal `<dialog>`, stays through a morphing page refresh, and isn't shown again from Turbo's page cache.
+
+To render the whole `<use-toast>` on the server instead, append it to a `<use-toaster id="toaster">` in your layout. One appended anywhere else stays where it's inserted, without being timed or announced:
+
+```html
+<turbo-stream action="append" target="toaster">
+  <template>
+    <use-toast id="invoice-sent" data-turbo-temporary data-turbo-permanent>
+      <use-pattern class="alert success"><p>Invoice sent</p></use-pattern>
+    </use-toast>
+  </template>
+</turbo-stream>
+```
+
+- `data-turbo-temporary` removes the toast before Turbo caches the page, so going back doesn't show and announce it again. Use it on every toast your server renders, flash messages in the page included.
+- `data-turbo-permanent`, which needs an `id`, keeps a streamed toast through a morphing page refresh, whose markup doesn't have it. Streaming another toast with the same `id` replaces it.
+- While a modal `<dialog>` is open, a toast appended to the page's toaster is announced, but waits behind the dialog until it closes.
 
 ### Alpine morph
 
