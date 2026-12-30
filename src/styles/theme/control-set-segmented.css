@@ -129,6 +129,20 @@
       --usewc-local-control-set-segmented-box-shadow: var(--usewc-effect-control-set-segmented-thumb-box-shadow);
     }
 
+    /* `button.css` opts a busy button out of the automatic forced colors. */
+    @media (forced-colors: active) {
+      &[aria-busy="true"] {
+        color: ButtonText;
+        background: ButtonFace;
+        border-color: ButtonBorder;
+        box-shadow: none;
+
+        use-theme-escape & {
+          all: revert-layer;
+        }
+      }
+    }
+
     use-theme-escape & {
       all: revert-layer;
     }

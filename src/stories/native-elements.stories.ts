@@ -161,6 +161,63 @@ export const Range: Story = {
 };
 
 /**
+ * With a `value`, `progress` fills up to it. Without one it's indeterminate, for work whose length isn't known, and a segment slides along the track; with reduced motion it fades in place instead. Give it a `label` or an `aria-label`.
+ */
+export const Progress: Story = {
+  render: () => html`
+    <div style=${stack}>
+      <label>Uploading <progress value="0.6">60%</progress></label>
+      <progress aria-label="Indeterminate"></progress>
+      <progress value="0.6" dir="rtl" aria-label="Right to left"></progress>
+      <progress value="0.6" class="appearance-native" aria-label="Native"></progress>
+    </div>
+  `,
+};
+
+/**
+ * `meter` shows a measurement within a known range. `low`, `high` and `optimum` decide whether the value reads as optimum, suboptimum or critical, and each has its own fill color. Color is the only thing that sets the ranges apart, and forced colors remove it, so show the value or what it means as text too.
+ */
+export const Meter: Story = {
+  render: () => html`
+    <div style=${stack}>
+      <label>
+        Battery
+        <meter value="0.9" low="0.2" high="0.5" optimum="1">90%</meter>
+        90%
+      </label>
+      <label>
+        Battery
+        <meter value="0.4" low="0.2" high="0.5" optimum="1">40%</meter>
+        40%, charge soon
+      </label>
+      <label>
+        Battery
+        <meter value="0.1" low="0.2" high="0.5" optimum="1">10%</meter>
+        10%, charge now
+      </label>
+      <meter value="0.6" class="appearance-native" aria-label="Native">60%</meter>
+    </div>
+  `,
+};
+
+/**
+ * `class="spinner"` turns an indeterminate `progress` into a ring that takes the size and color of the text around it. It needs an `aria-label`, unless visible text beside it already says what's loading; hide it with `aria-hidden="true"` then.
+ */
+export const Spinner: Story = {
+  render: () => html`
+    <div style=${row}>
+      <progress class="spinner" aria-label="Loading"></progress>
+      <span style="color: var(--usewc-color-brand-primary)">
+        <progress class="spinner" aria-hidden="true"></progress> Loading results
+      </span>
+      <span style="font-size: 2rem">
+        <progress class="spinner" aria-label="Loading"></progress>
+      </span>
+    </div>
+  `,
+};
+
+/**
  * Wrap a checkbox, its label and an optional description in `use-selector` to lay them out together.
  */
 export const Checkbox: Story = {
@@ -279,6 +336,46 @@ export const ButtonPressed: Story = {
       <button type="button" aria-pressed="mixed">Mixed</button>
       <button type="button" class="primary" aria-pressed="true">Primary on</button>
       <button type="button" class="clear" aria-pressed="true">Clear on</button>
+    </div>
+  `,
+};
+
+/**
+ * `aria-busy="true"` shows a spinner over the button's label. The button keeps its width and its accessible name. It can still be clicked, so prevent a second submit yourself, and tell screen reader users about the outcome, for example with `announce()`.
+ */
+export const ButtonBusy: Story = {
+  name: "Button busy",
+  render: () => html`
+    <div style=${stack}>
+      <div style=${row}>
+        <button type="button" aria-busy="true">Save</button>
+        <button type="button" class="primary" aria-busy="true">Save</button>
+        <button type="button" class="danger" aria-busy="true">Delete</button>
+        <button type="button" class="clear" aria-busy="true">Cancel</button>
+        <button type="button" class="primary auxiliary" aria-busy="true">Save draft</button>
+      </div>
+      <div style=${row}>
+        <button type="button" class="extra-small" aria-busy="true">Extra small</button>
+        <button type="button" class="small" aria-busy="true">Small</button>
+        <button type="button" class="large" aria-busy="true">Large</button>
+        <button type="button" class="extra-large" aria-busy="true">Extra large</button>
+      </div>
+      <button
+        type="button"
+        class="primary"
+        @click=${(event: Event) => {
+          const button = event.currentTarget as HTMLButtonElement;
+          if (button.ariaBusy === "true") {
+            return;
+          }
+          button.ariaBusy = "true";
+          setTimeout(() => {
+            button.ariaBusy = null;
+          }, 2000);
+        }}
+      >
+        Click to save
+      </button>
     </div>
   `,
 };

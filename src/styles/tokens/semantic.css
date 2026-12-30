@@ -172,6 +172,25 @@
   --usewc-color-range-track-border-hover: var(--usewc-color-gray-300);
   --usewc-layout-range-track-border: var(--usewc-space-1-relative);
 
+  /* Progress — `progress` and `meter` share the track; `meter` picks its fill by range. */
+  --usewc-layout-progress-height: var(--usewc-space-8);
+  --usewc-layout-progress-border: var(--usewc-space-1-relative);
+  --usewc-effect-progress-border-radius: var(--usewc-effect-border-radius-pill);
+  --usewc-effect-progress-duration: 1.5s;
+  --usewc-color-progress-track-background: var(--usewc-color-gray-100);
+  --usewc-color-progress-track-border: oklch(from var(--usewc-color-gray-500) l c h / 0.5);
+  --usewc-color-progress-fill-background: var(--usewc-color-brand-primary);
+  --usewc-color-meter-optimum-background: var(--usewc-color-green-600);
+  --usewc-color-meter-suboptimum-background: var(--usewc-color-amber-500);
+  --usewc-color-meter-critical-background: var(--usewc-color-red-600);
+
+  /* Spinner — sized and colored by the text around it, on its own and in a busy button. */
+  --usewc-layout-spinner-size: 1em;
+  --usewc-layout-spinner-border: 0.125em;
+  --usewc-effect-spinner-duration: 0.8s;
+  --usewc-color-spinner-indicator: currentColor;
+  --usewc-color-spinner-track: color-mix(in oklab, currentColor 25%, transparent);
+
   /* Selector */
   /* - Layout */
   --usewc-layout-selector-width: 1em;
@@ -984,6 +1003,12 @@
     --usewc-color-range-track-background-static: var(--usewc-color-graphite-950);
     --usewc-color-range-track-border-static: var(--usewc-color-graphite-700);
     --usewc-color-range-track-border-hover: var(--usewc-color-graphite-600);
+    --usewc-color-progress-track-background: var(--usewc-color-graphite-950);
+    --usewc-color-progress-track-border: var(--usewc-color-graphite-700);
+    --usewc-color-progress-fill-background: var(--usewc-color-blue-500);
+    --usewc-color-meter-optimum-background: var(--usewc-color-green-500);
+    --usewc-color-meter-suboptimum-background: var(--usewc-color-amber-400);
+    --usewc-color-meter-critical-background: var(--usewc-color-red-500);
     --usewc-color-selector-background-focus: var(--usewc-color-graphite-800);
     --usewc-color-selector-background-hover: oklch(from var(--usewc-color-graphite-700) l c h / 0.5);
     --usewc-color-selector-border-static: var(--usewc-color-graphite-550);

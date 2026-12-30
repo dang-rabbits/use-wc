@@ -1,5 +1,5 @@
 import { expect, describe, it } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { cdp, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-lit";
 import { html } from "lit";
 
@@ -267,5 +267,100 @@ describe("radio label button", () => {
       expect(box(id).width).toBe(box(id).height);
       expect(box(id).height).toBe(box("button").height);
     }
+  });
+});
+
+describe("busy button", () => {
+  it("shows a ring in the variant's text color without changing size", async () => {
+    render(html`
+      <button type="button" class="primary" id="resting">Save <b>now</b></button>
+      <button type="button" class="primary" aria-busy="true" id="busy">Save <b>now</b></button>
+      <button type="button" class="primary" aria-busy="false" id="idle">Save <b>now</b></button>
+    `);
+
+    const busy = document.getElementById("busy")!;
+    const ringStyle = getComputedStyle(busy, "::after");
+    expect(box("busy").width).toBe(box("resting").width);
+    expect(box("busy").height).toBe(box("resting").height);
+    expect(ringStyle.animationName).toBe("usewc-spinner-rotate");
+    expect(ringStyle.borderTopColor).toBe(
+      getComputedStyle(document.getElementById("resting")!).color,
+    );
+    expect(getComputedStyle(busy).webkitTextFillColor).toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(busy.querySelector("b")!).opacity).toBe("0");
+    expect(getComputedStyle(document.getElementById("idle")!, "::after").content).toBe("none");
+  });
+
+  it("keeps its accessible name", async () => {
+    const screen = render(html`<button type="button" aria-busy="true">Save <b>now</b></button>`);
+
+    await expect.element(screen.getByRole("button", { name: "Save now" })).toBeInTheDocument();
+  });
+
+  it("covers links, icon-only buttons and segmented sets", async () => {
+    render(html`
+      <a href="#" class="appearance-button" aria-busy="true" id="link">Save</a>
+      <button type="button" aria-label="Refresh" aria-busy="true" id="icon">
+        <span class="icon">&times;</span>
+      </button>
+      <use-control-set class="segmented">
+        <button type="button" aria-busy="true" id="segment">Day</button>
+      </use-control-set>
+    `);
+
+    for (const id of ["link", "icon", "segment"]) {
+      const element = document.getElementById(id)!;
+      expect(getComputedStyle(element, "::after").animationName).toBe("usewc-spinner-rotate");
+      expect(getComputedStyle(element, "::after").borderTopColor).toBe(
+        getComputedStyle(element).color,
+      );
+      expect(getComputedStyle(element).webkitTextFillColor).toBe("rgba(0, 0, 0, 0)");
+    }
+    expect(box("icon").width).toBe(box("icon").height);
+  });
+
+  it("takes system colors in forced colors, in every variant and in a segmented set", async () => {
+    await cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "forced-colors", value: "active" }],
+    });
+    try {
+      render(html`
+        <span
+          id="system"
+          style="color: ButtonText; background: ButtonFace; border: 1px solid ButtonBorder"
+          >Text</span
+        >
+        <button type="button" class="primary" aria-busy="true" id="primary">Save</button>
+        <use-control-set class="segmented">
+          <button type="button" aria-pressed="true" aria-busy="true" id="segment">Day</button>
+        </use-control-set>
+      `);
+
+      const systemStyle = getComputedStyle(document.getElementById("system")!);
+      for (const id of ["primary", "segment"]) {
+        const busyStyle = getComputedStyle(document.getElementById(id)!);
+        for (const property of ["color", "backgroundColor", "borderTopColor"] as const) {
+          await expect.poll(() => busyStyle[property]).toBe(systemStyle[property]);
+        }
+      }
+    } finally {
+      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    }
+  });
+
+  it("leaves native and escaped buttons alone", async () => {
+    render(html`
+      <button type="button" class="appearance-native" aria-busy="true" id="native">Save</button>
+      <use-theme-escape>
+        <button type="button" aria-busy="true" id="escaped"><b>Save</b></button>
+      </use-theme-escape>
+    `);
+
+    for (const id of ["native", "escaped"]) {
+      const element = document.getElementById(id)!;
+      expect(getComputedStyle(element, "::after").content).toBe("none");
+      expect(getComputedStyle(element).webkitTextFillColor).toBe(getComputedStyle(element).color);
+    }
+    expect(getComputedStyle(document.querySelector("#escaped b")!).opacity).toBe("1");
   });
 });

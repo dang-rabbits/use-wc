@@ -75,6 +75,9 @@ const meta: Meta = {
                     <option>select</option>
                     <option>selector</option>
                     <option>range</option>
+                    <option>progress</option>
+                    <option>meter</option>
+                    <option>spinner</option>
                     <option>control</option>
                   </optgroup>
                   <optgroup label="Action">
