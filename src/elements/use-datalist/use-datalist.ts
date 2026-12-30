@@ -47,7 +47,7 @@ import strings from "./use-datalist.strings.json";
  *
  * When the options change after the user types, the number of options is announced to screen reader
  * users, such as "12 results" or "No results". Hidden and disabled options aren't counted. Set the
- * `results` and `noResults` strings to `""` to announce something else yourself.
+ * `results` string to `""` to announce something else yourself.
  *
  * - Typing, ArrowDown and ArrowUp open a popover list; ArrowDown and ArrowUp then move through it,
  *   wrapping at the ends. Alt+ArrowDown opens it without moving, and Alt+ArrowUp closes it.
@@ -346,7 +346,7 @@ export class UseDatalist extends AnchoredPopoverElement(
 
   #resultsMessage() {
     const count = this.#availableCount;
-    return count === 0 ? this.string("noResults") : this.string("results", { count });
+    return this.string("results", { count });
   }
 
   #pick(option: UseOption) {

@@ -62,8 +62,8 @@ const OWN_SLOTS = new Set(["trigger", "tabs"]);
  *
  * **Result count.** When the options change after the user types or uses a control in the `tabs`
  * slot, the number of options is announced to screen reader users, such as "12 results" or "No
- * results". Hidden and disabled options aren't counted. Set the `results` and `noResults` strings
- * to `""` to announce something else yourself.
+ * results". Hidden and disabled options aren't counted. Set the `results` string to `""` to
+ * announce something else yourself.
  *
  * **Choosing.** Choosing an option fires `use-pick` on it, bubbling, so `event.target` is the
  * option and `event.target.value` its value, and then closes the panel. The event is a
@@ -296,7 +296,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
 
   #resultsMessage() {
     const count = this.#listboxController?.availableOptions.length ?? 0;
-    return count === 0 ? this.string("noResults") : this.string("results", { count });
+    return this.string("results", { count });
   }
 
   #handleFilter = {

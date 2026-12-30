@@ -94,7 +94,7 @@ row.strings = {
 Values support two formats, so they can come from a server or a JSON file:
 
 - **Placeholders:** `{name}` is replaced with a value the component provides, such as `{label}` or `{index}`. Numbers are formatted for the element's locale.
-- **Plurals:** an object keyed by [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/PluralRules) category, such as `{ "one": "{count} row selected", "other": "{count} rows selected" }`.
+- **Plurals:** an object keyed by [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/PluralRules) category, such as `{ "one": "{count} row selected", "other": "{count} rows selected" }`. A `zero` text is used for a count of exactly 0 in every locale, such as `"zero": "No results"`. In a language whose own `zero` category covers more than 0, such as Latvian, where it includes 10 and 20, keep `{count}` in it.
 
 ### Lookup order
 

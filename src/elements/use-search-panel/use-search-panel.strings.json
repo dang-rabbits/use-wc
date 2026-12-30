@@ -1,8 +1,8 @@
 {
   "search": "Search",
   "results": {
+    "zero": "No results",
     "one": "{count} result",
     "other": "{count} results"
-  },
-  "noResults": "No results"
+  }
 }

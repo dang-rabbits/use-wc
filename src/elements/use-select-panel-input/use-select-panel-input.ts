@@ -133,8 +133,8 @@ function cloneNodes(nodes: Node[]) {
  *
  * **Result count.** When the options change after the user types or uses a control in the `tabs`
  * slot, the number of options is announced to screen reader users, such as "12 results" or "No
- * results". Hidden and disabled options aren't counted. Set the `results` and `noResults` strings
- * to `""` to announce something else yourself.
+ * results". Hidden and disabled options aren't counted. Set the `results` string to `""` to
+ * announce something else yourself.
  *
  * **Multiple.** With `multiple`, each pick adds the option or, when it's already picked, removes
  * it. The panel stays open, with the search text selected for the next search. It posts `name`
@@ -682,7 +682,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
 
   #resultsMessage() {
     const count = this.#listboxController?.availableOptions.length ?? 0;
-    return count === 0 ? this.string("noResults") : this.string("results", { count });
+    return this.string("results", { count });
   }
 
   #handleFilter = {

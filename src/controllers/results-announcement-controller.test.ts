@@ -185,28 +185,31 @@ describe("ResultsAnnouncementController", () => {
     });
 
     it("uses registered translations and the element's own strings", async () => {
+      const results = {
+        zero: "Aucun résultat",
+        one: "{count} résultat",
+        other: "{count} résultats",
+      };
       registerLocales({
         locales: {
           fr: {
-            "use-datalist": { results: { one: "{count} résultat", other: "{count} résultats" } },
-            "use-search-panel": {
-              results: { one: "{count} résultat", other: "{count} résultats" },
-            },
-            "use-select-panel-input": {
-              results: { one: "{count} résultat", other: "{count} résultats" },
-            },
+            "use-datalist": { results },
+            "use-search-panel": { results },
+            "use-select-panel-input": { results },
           },
         },
       });
       const { element } = await setup();
       element.lang = "fr";
-      element.strings = { noResults: "" };
 
       await userEvent.keyboard("ap");
       await waitForAnnouncement("2 résultats");
       await userEvent.keyboard("x");
+      await waitForAnnouncement("Aucun résultat");
+      element.strings = { results: "" };
+      await userEvent.keyboard("{Backspace}");
       await waitPastAnnouncement();
-      expect(announcedText()).toBe("2 résultats");
+      expect(announcedText()).toBe("Aucun résultat");
     });
 
     it("announces inside a modal dialog around it", async () => {

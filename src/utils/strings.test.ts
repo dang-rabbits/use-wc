@@ -41,6 +41,14 @@ describe("formatString", () => {
     expect(formatString(template, { count: 0 }, "en")).toBe("0 lignes");
   });
 
+  it("uses the zero category for a count of 0 in every locale", () => {
+    const template = { zero: "No rows", one: "{count} row", other: "{count} rows" };
+    expect(formatString(template, { count: 0 }, "en")).toBe("No rows");
+    expect(formatString(template, { count: 0 }, "fr")).toBe("No rows");
+    expect(formatString(template, { count: 10 }, "en")).toBe("10 rows");
+    expect(formatString({ zero: "", other: "{count} rows" }, { count: 0 }, "en")).toBe("");
+  });
+
   it("falls back to the other category when a category is missing", () => {
     expect(formatString({ other: "{count} items" }, { count: 1 }, "en")).toBe("1 items");
   });

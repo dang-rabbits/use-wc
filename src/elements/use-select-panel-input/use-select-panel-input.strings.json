@@ -2,8 +2,8 @@
   "search": "Search",
   "valueMissing": "Choose an option to continue.",
   "results": {
+    "zero": "No results",
     "one": "{count} result",
     "other": "{count} results"
-  },
-  "noResults": "No results"
+  }
 }

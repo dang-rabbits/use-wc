@@ -34,16 +34,30 @@ function withEnglishFallback<Formatter>(locale: string, create: (locale: string)
   }
 }
 
+function selectPlural(
+  template: PluralTemplate,
+  parameters: Record<string, StringParameterValue>,
+  locale: string,
+) {
+  const count = Number(parameters.count);
+  const category =
+    count === 0 && template.zero !== undefined
+      ? "zero"
+      : withEnglishFallback(locale, pluralRules).select(count);
+  return template[category] ?? template.other;
+}
+
+/**
+ * Fills in a template's `{placeholder}`s. A plural template picks its text by the locale's
+ * `Intl.PluralRules` category for `count`, except that a count of exactly 0 uses `zero` in every
+ * locale when the template has it.
+ */
 export function formatString(
   template: StringTemplate,
   parameters: Record<string, StringParameterValue> = {},
   locale = "en",
 ): string {
-  const text =
-    typeof template === "string"
-      ? template
-      : (template[withEnglishFallback(locale, pluralRules).select(Number(parameters.count))] ??
-        template.other);
+  const text = typeof template === "string" ? template : selectPlural(template, parameters, locale);
 
   return text.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
     if (!(name in parameters)) {
