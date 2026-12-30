@@ -1,5 +1,6 @@
 import { LitElement, css, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { ANNOUNCE_DELAYS } from "../../utils/announce-delays";
 import { defaultedProperty } from "../../utils/defaulted-property";
 
 /**
@@ -8,7 +9,6 @@ import { defaultedProperty } from "../../utils/defaulted-property";
  */
 export type AnnounceUrgency = "polite" | "assertive";
 
-const ANNOUNCE_DELAYS: Record<AnnounceUrgency, number> = { polite: 500, assertive: 100 };
 const CLEAR_DELAY = 5000;
 
 function normalizeWhitespace(text: string) {

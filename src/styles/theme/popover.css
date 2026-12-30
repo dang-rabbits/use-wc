@@ -14,11 +14,11 @@
    — so a tint would misrepresent it as modal. That backdrop tint lives in `dialog.css`, where
    `showModal()` makes it real.
 
-   `:not(use-menu, use-datalist, use-tooltip)` excludes the components that ship their own distinct
-   popover chrome in `menu.css` and `tooltip.css`: cascade layers always beat specificity, so without this exclusion their
+   `:not(use-menu, use-datalist, use-tooltip, use-toaster)` excludes the components that ship their own distinct
+   popover chrome in `menu.css`, `tooltip.css` and `toast.css`: cascade layers always beat specificity, so without this exclusion their
    more specific `:popover-open` rules would still lose to this layer, which is declared later. */
 @layer use-theme.popover {
-  [popover]:not(use-menu, use-datalist, use-tooltip, .appearance-native) {
+  [popover]:not(use-menu, use-datalist, use-tooltip, use-toaster, .appearance-native) {
     margin: 0;
     padding: 0;
     overflow: hidden;

@@ -1,0 +1,116 @@
+/* Toast — use-toaster.ts owns placement and stacking, and a nested `use-pattern.alert` brings its
+   own tone, border and padding, so this layer only lifts it off the page: an opaque surface behind
+   the alert's wash, which is translucent on a dark page, a shadow, and a quiet dismiss button laid
+   over the alert's inline-end corner. A toast without a pattern gets the alert's neutral look.
+   `popover.css` excludes `use-toaster`, so none of the surface chrome applies to the stack. */
+@layer use-theme.toast {
+  use-toaster {
+    gap: var(--usewc-layout-toaster-gap);
+    inline-size: min(var(--usewc-layout-toaster-max-size), 100%);
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-toast {
+    border-radius: var(--usewc-effect-toast-border-radius);
+    background: var(--usewc-color-toast-background);
+    box-shadow: var(--usewc-effect-toast-shadow);
+    color: var(--usewc-color-document-text);
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        opacity var(--usewc-effect-toast-transition-duration) ease,
+        translate var(--usewc-effect-toast-transition-duration) ease;
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 0.5rem;
+      }
+
+      use-toaster[placement^="start"] & {
+        @starting-style {
+          translate: 0 -0.5rem;
+        }
+      }
+    }
+  }
+
+  use-toast::part(base) {
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: inherit;
+  }
+
+  use-toast::part(base):focus-visible {
+    outline: var(--usewc-effect-outline-size) var(--usewc-effect-outline-style) var(--usewc-color-outline);
+    outline-offset: var(--usewc-effect-outline-offset);
+  }
+
+  use-toast::part(message) {
+    padding: 0;
+  }
+
+  use-toast:not(:has(> use-pattern))::part(message) {
+    padding: var(--usewc-layout-alert-gap) var(--usewc-layout-alert-padding);
+    padding-inline-end: calc(
+      var(--usewc-layout-alert-padding) + var(--usewc-layout-toast-close-size) + var(--usewc-layout-toast-close-gap)
+    );
+    border: var(--usewc-layout-alert-border) solid var(--usewc-color-alert-neutral-border);
+    border-radius: inherit;
+    background: var(--usewc-color-alert-neutral-background);
+  }
+
+  use-toast > use-pattern.alert {
+    padding-inline-end: calc(
+      var(--usewc-layout-alert-padding) + var(--usewc-layout-toast-close-size) + var(--usewc-layout-toast-close-gap)
+    );
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  use-toast::part(close) {
+    inline-size: var(--usewc-layout-toast-close-size);
+    block-size: var(--usewc-layout-toast-close-size);
+    margin-block-start: calc(
+      var(--usewc-layout-alert-gap) + var(--usewc-layout-alert-border) + (1lh - var(--usewc-layout-toast-close-size)) /
+        2
+    );
+    margin-inline-end: var(--usewc-layout-alert-padding);
+    border: 0;
+    border-radius: var(--usewc-effect-toast-close-border-radius);
+    background: none;
+    color: var(--usewc-color-toast-close-text);
+    font: inherit;
+    cursor: pointer;
+    transition: var(--usewc-transition-control);
+  }
+
+  use-toast::part(close):hover {
+    background: var(--usewc-color-toast-close-background-hover);
+    color: var(--usewc-color-toast-close-text-hover);
+  }
+
+  use-toast::part(close):focus-visible {
+    outline: var(--usewc-effect-outline-size) var(--usewc-effect-outline-style) var(--usewc-color-outline);
+  }
+
+  use-theme-escape use-toast::part(base),
+  use-theme-escape use-toast::part(base):focus-visible,
+  use-theme-escape use-toast::part(message),
+  use-theme-escape use-toast:not(:has(> use-pattern))::part(message),
+  use-theme-escape use-toast::part(close),
+  use-theme-escape use-toast::part(close):hover,
+  use-theme-escape use-toast::part(close):focus-visible {
+    all: revert-layer;
+  }
+}
