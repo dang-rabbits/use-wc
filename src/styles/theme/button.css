@@ -375,6 +375,60 @@
       --usewc-local-button-font-size: var(--usewc-font-button-extra-large-size);
       --usewc-local-button-line-height: var(--usewc-layout-button-extra-large-line-height);
     }
+
+    /* A busy button swaps its label for the ring `progress.css` draws on `progress.spinner`. The
+       label is made invisible rather than removed, so the button keeps its width and its
+       accessible name. Its text loses its fill instead of its `color`, which leaves
+       `currentColor` as the ring's color in every variant and in a segmented control set. */
+    &[aria-busy="true"]:not([type="file"]) {
+      position: relative;
+      cursor: progress;
+      -webkit-text-fill-color: transparent;
+
+      & > *,
+      &::before {
+        opacity: 0;
+      }
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        box-sizing: border-box;
+        inline-size: var(--usewc-layout-spinner-size);
+        block-size: var(--usewc-layout-spinner-size);
+        margin: auto;
+        border: var(--usewc-layout-spinner-border) solid var(--usewc-color-spinner-track);
+        border-block-start-color: var(--usewc-color-spinner-indicator);
+        border-radius: var(--usewc-effect-border-radius-full);
+        animation: usewc-spinner-rotate var(--usewc-effect-spinner-duration) linear infinite;
+
+        @media (prefers-reduced-motion: reduce) {
+          animation: usewc-progress-pulse var(--usewc-effect-progress-duration) ease-in-out infinite alternate;
+        }
+      }
+
+      /* Forced colors would paint the label's text again, so the button takes the system colors
+         itself. */
+      @media (forced-colors: active) {
+        --usewc-local-button-text: ButtonText;
+        --usewc-local-button-background: ButtonFace;
+        --usewc-local-button-border: ButtonBorder;
+        --usewc-local-button-box-shadow: none;
+
+        forced-color-adjust: none;
+      }
+
+      use-theme-escape &,
+      use-theme-escape & > * {
+        all: revert-layer;
+      }
+
+      use-theme-escape &::before,
+      use-theme-escape &::after {
+        all: revert-layer;
+      }
+    }
   }
 
   input[type="file"]:not([class*="appearance-"]) {

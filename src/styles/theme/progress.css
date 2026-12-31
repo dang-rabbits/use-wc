@@ -1,0 +1,228 @@
+/* Progress — `progress` and `meter` share one track, drawn on the element itself: WebKit and
+   Chromium give their inner bar a pseudo-element Firefox doesn't have, and Firefox's own one is
+   the fill. The fill rules are kept apart per engine because a browser drops a whole rule when it
+   doesn't know one selector in its list.
+
+   The indeterminate segment and the spinner's ring are also drawn on the element, as a background
+   and a border, so neither needs a pseudo-element or extra markup.
+
+   Forced colors would drop the backgrounds these are made of, so the elements opt out of the
+   automatic adjustment and take system colors through the same local slots instead. */
+@layer use-theme.progress {
+  @keyframes usewc-progress-slide {
+    from {
+      background-position:
+        -70% 0,
+        0 0;
+    }
+
+    to {
+      background-position:
+        170% 0,
+        0 0;
+    }
+  }
+
+  @keyframes usewc-progress-pulse {
+    to {
+      opacity: 0.4;
+    }
+  }
+
+  @keyframes usewc-spinner-rotate {
+    to {
+      rotate: 1turn;
+    }
+  }
+
+  :is(progress:not(.spinner), meter):not(.appearance-native) {
+    --usewc-local-progress-track-background: var(--usewc-color-progress-track-background);
+    --usewc-local-progress-track-border: var(--usewc-color-progress-track-border);
+    --usewc-local-progress-fill: var(--usewc-color-progress-fill-background);
+    --usewc-local-meter-optimum: var(--usewc-color-meter-optimum-background);
+    --usewc-local-meter-suboptimum: var(--usewc-color-meter-suboptimum-background);
+    --usewc-local-meter-critical: var(--usewc-color-meter-critical-background);
+
+    appearance: none;
+    box-sizing: border-box;
+    block-size: var(--usewc-layout-progress-height);
+    overflow: hidden;
+    vertical-align: middle;
+    border: var(--usewc-layout-progress-border) solid var(--usewc-local-progress-track-border);
+    border-radius: var(--usewc-effect-progress-border-radius);
+    background: var(--usewc-local-progress-track-background);
+
+    @media (forced-colors: active) {
+      --usewc-local-progress-track-background: Canvas;
+      --usewc-local-progress-track-border: CanvasText;
+      --usewc-local-progress-fill: CanvasText;
+      --usewc-local-meter-optimum: CanvasText;
+      --usewc-local-meter-suboptimum: CanvasText;
+      --usewc-local-meter-critical: CanvasText;
+
+      forced-color-adjust: none;
+    }
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+  }
+
+  progress:not(.spinner, .appearance-native) {
+    &::-webkit-progress-bar {
+      background: none;
+    }
+
+    &::-webkit-progress-value {
+      border-radius: var(--usewc-effect-progress-border-radius);
+      background: var(--usewc-local-progress-fill);
+    }
+
+    &::-moz-progress-bar {
+      border-radius: var(--usewc-effect-progress-border-radius);
+      background: var(--usewc-local-progress-fill);
+    }
+
+    /* The slide's end positions put the 40%-wide segment just outside either end of the track. */
+    &:indeterminate {
+      background:
+        linear-gradient(var(--usewc-local-progress-fill), var(--usewc-local-progress-fill)) 50% 0 / 40% 100% no-repeat
+          padding-box,
+        var(--usewc-local-progress-track-background);
+      animation: usewc-progress-slide var(--usewc-effect-progress-duration) linear infinite;
+
+      &:dir(rtl) {
+        animation-direction: reverse;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: usewc-progress-pulse var(--usewc-effect-progress-duration) ease-in-out infinite alternate;
+      }
+
+      use-theme-escape & {
+        all: revert-layer;
+      }
+    }
+
+    &:indeterminate::-moz-progress-bar {
+      background: none;
+    }
+
+    use-theme-escape &::-webkit-progress-bar {
+      all: revert-layer;
+    }
+
+    use-theme-escape &::-webkit-progress-value {
+      all: revert-layer;
+    }
+
+    use-theme-escape &::-moz-progress-bar,
+    use-theme-escape &:indeterminate::-moz-progress-bar {
+      all: revert-layer;
+    }
+  }
+
+  meter:not(.appearance-native) {
+    /* Chromium centers the bar over a grid with an absolute position and a negative offset, which
+       would push half of the fill out of the track. */
+    &::-webkit-meter-inner-element {
+      display: block;
+      block-size: 100%;
+    }
+
+    &::-webkit-meter-bar {
+      position: static;
+      block-size: 100%;
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+
+    &::-webkit-meter-optimum-value {
+      border-radius: var(--usewc-effect-progress-border-radius);
+      background: var(--usewc-local-meter-optimum);
+    }
+
+    &::-webkit-meter-suboptimum-value {
+      border-radius: var(--usewc-effect-progress-border-radius);
+      background: var(--usewc-local-meter-suboptimum);
+    }
+
+    &::-webkit-meter-even-less-good-value {
+      border-radius: var(--usewc-effect-progress-border-radius);
+      background: var(--usewc-local-meter-critical);
+    }
+
+    &::-moz-meter-bar {
+      border-radius: var(--usewc-effect-progress-border-radius);
+      background: var(--usewc-local-meter-optimum);
+    }
+
+    &:-moz-meter-sub-optimum::-moz-meter-bar {
+      background: var(--usewc-local-meter-suboptimum);
+    }
+
+    &:-moz-meter-sub-sub-optimum::-moz-meter-bar {
+      background: var(--usewc-local-meter-critical);
+    }
+
+    use-theme-escape &::-webkit-meter-inner-element,
+    use-theme-escape &::-webkit-meter-bar,
+    use-theme-escape &::-webkit-meter-optimum-value,
+    use-theme-escape &::-webkit-meter-suboptimum-value,
+    use-theme-escape &::-webkit-meter-even-less-good-value {
+      all: revert-layer;
+    }
+
+    use-theme-escape &::-moz-meter-bar,
+    use-theme-escape &:-moz-meter-sub-optimum::-moz-meter-bar,
+    use-theme-escape &:-moz-meter-sub-sub-optimum::-moz-meter-bar {
+      all: revert-layer;
+    }
+  }
+
+  /* `button.css` draws the same ring, with these keyframes, on a busy button. */
+  progress.spinner:not(.appearance-native) {
+    appearance: none;
+    box-sizing: border-box;
+    inline-size: var(--usewc-layout-spinner-size);
+    block-size: var(--usewc-layout-spinner-size);
+    vertical-align: -0.125em;
+    border: var(--usewc-layout-spinner-border) solid var(--usewc-color-spinner-track);
+    border-block-start-color: var(--usewc-color-spinner-indicator);
+    border-radius: var(--usewc-effect-border-radius-full);
+    background: none;
+    animation: usewc-spinner-rotate var(--usewc-effect-spinner-duration) linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: usewc-progress-pulse var(--usewc-effect-progress-duration) ease-in-out infinite alternate;
+    }
+
+    @media (forced-colors: active) {
+      color: CanvasText;
+      forced-color-adjust: none;
+    }
+
+    &::-webkit-progress-bar,
+    &::-webkit-progress-value {
+      background: none;
+    }
+
+    &::-moz-progress-bar {
+      background: none;
+    }
+
+    use-theme-escape & {
+      all: revert-layer;
+    }
+
+    use-theme-escape &::-webkit-progress-bar,
+    use-theme-escape &::-webkit-progress-value {
+      all: revert-layer;
+    }
+
+    use-theme-escape &::-moz-progress-bar {
+      all: revert-layer;
+    }
+  }
+}
