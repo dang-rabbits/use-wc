@@ -56,6 +56,11 @@
 
     &:has(:is(:user-invalid, [aria-invalid="true"])) {
       > p {
+        --usewc-color-link-text-static: var(--usewc-color-form-helper-text-invalid);
+        --usewc-color-link-text-hover: var(--usewc-color-form-helper-text-invalid-link-hover);
+        --usewc-color-link-text-active: var(--usewc-color-form-helper-text-invalid-link-active);
+        --usewc-local-link-decoration-line: var(--usewc-effect-link-text-decoration);
+
         position: relative;
         padding-inline-start: calc(
           var(--usewc-layout-form-helper-text-invalid-icon-size) + var(--usewc-layout-form-helper-text-invalid-icon-gap)

@@ -1,4 +1,5 @@
-import { expect, describe, it } from "vite-plus/test";
+import { afterEach, expect, describe, it } from "vite-plus/test";
+import { cdp } from "vite-plus/test/browser";
 import { render } from "vitest-browser-lit";
 import { html } from "lit";
 
@@ -17,6 +18,14 @@ function tokenColor(token: string) {
   probe.remove();
   return color;
 }
+
+async function emulateMedia(name: string, value: string) {
+  await cdp().send("Emulation.setEmulatedMedia", { features: [{ name, value }] });
+}
+
+afterEach(async () => {
+  await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+});
 
 describe("use-field description", () => {
   it("stays neutral without an icon while every control is valid", async () => {
@@ -125,5 +134,107 @@ describe("use-field invalid control border", () => {
     expect(getComputedStyle(document.getElementById("group")!).borderColor).toBe(
       tokenColor("--usewc-color-input-border-invalid-hover"),
     );
+  });
+});
+
+describe("use-field description link", () => {
+  function linkStyle(id: string) {
+    return getComputedStyle(document.getElementById(id)!);
+  }
+
+  function defaultDecorationColor(token: string) {
+    const opacity = getComputedStyle(document.documentElement).getPropertyValue(
+      "--usewc-effect-link-decoration-opacity",
+    );
+    return tokenColor(token).replace(")", ` / ${parseFloat(opacity)})`);
+  }
+
+  function invalidField() {
+    return html`
+      <use-field id="link-field">
+        <label for="link-input">Company</label>
+        <input id="link-input" aria-invalid="true" />
+        <p>Can't be changed while there are <a href="#invoices" id="link">3 draft invoices</a>.</p>
+      </use-field>
+    `;
+  }
+
+  for (const colorScheme of ["light", "dark"]) {
+    it(`matches the error text and stays underlined in ${colorScheme}`, async () => {
+      await emulateMedia("prefers-color-scheme", colorScheme);
+      const screen = render(invalidField());
+      const errorColor = getComputedStyle(description("link-field")).color;
+      expect(errorColor).toBe(tokenColor("--usewc-color-form-helper-text-invalid"));
+      expect(linkStyle("link").color).toBe(errorColor);
+      expect(linkStyle("link").textDecorationLine).toBe("underline");
+      expect(linkStyle("link").textDecorationColor).toBe(
+        defaultDecorationColor("--usewc-color-form-helper-text-invalid"),
+      );
+
+      await screen.getByRole("link").hover();
+      const hoverColor = tokenColor("--usewc-color-form-helper-text-invalid-link-hover");
+      expect(hoverColor).not.toBe(errorColor);
+      expect(linkStyle("link").color).toBe(hoverColor);
+      expect(linkStyle("link").textDecorationColor).toBe(
+        defaultDecorationColor("--usewc-color-form-helper-text-invalid-link-hover"),
+      );
+      expect(tokenColor("--usewc-color-form-helper-text-invalid-link-active")).not.toBe(hoverColor);
+    });
+  }
+
+  it("keeps the underline inside page chrome", async () => {
+    render(html`<footer>${invalidField()}</footer>`);
+    expect(linkStyle("link").textDecorationLine).toBe("underline");
+  });
+
+  it("keeps the standard focus ring", async () => {
+    render(html`<a href="#standard" id="standard">Standard</a>${invalidField()}`);
+    for (const property of ["outlineColor", "outlineStyle", "outlineOffset"] as const) {
+      expect(linkStyle("link")[property]).toBe(linkStyle("standard")[property]);
+    }
+  });
+
+  it("uses the system link color in forced colors", async () => {
+    await emulateMedia("forced-colors", "active");
+    render(html`<span id="system" style="color: LinkText">Text</span>${invalidField()}`);
+    expect(linkStyle("link").color).toBe(linkStyle("system").color);
+    expect(linkStyle("link").textDecorationLine).toBe("underline");
+  });
+
+  it("leaves links alone in a valid field", async () => {
+    render(html`
+      <a href="#standard" id="standard">Standard</a>
+      <use-field>
+        <label for="valid-link-input">Company</label>
+        <input id="valid-link-input" />
+        <p>See <a href="#help" id="valid-link">naming rules</a>.</p>
+      </use-field>
+    `);
+    expect(linkStyle("valid-link").color).toBe(linkStyle("standard").color);
+    expect(linkStyle("valid-link").textDecorationColor).toBe(
+      linkStyle("standard").textDecorationColor,
+    );
+  });
+
+  it("leaves links alone that opt out or use another appearance", async () => {
+    render(html`
+      <a href="#native" id="native" class="appearance-native">Native</a>
+      <a href="#button" id="button" class="appearance-button">Button</a>
+      <use-theme-escape><a href="#escaped" id="escaped">Escaped</a></use-theme-escape>
+      <use-field>
+        <label for="opt-out-input">Company</label>
+        <input id="opt-out-input" aria-invalid="true" />
+        <p>
+          <a href="#native" id="field-native" class="appearance-native">Native</a>
+          <a href="#button" id="field-button" class="appearance-button">Button</a>
+          <use-theme-escape><a href="#escaped" id="field-escaped">Escaped</a></use-theme-escape>
+        </p>
+      </use-field>
+    `);
+    for (const id of ["native", "button", "escaped"]) {
+      for (const property of ["color", "textDecorationLine", "textDecorationColor"] as const) {
+        expect(linkStyle(`field-${id}`)[property]).toBe(linkStyle(id)[property]);
+      }
+    }
   });
 });
