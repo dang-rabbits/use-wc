@@ -1,7 +1,8 @@
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { LocalizedElement, UseLocaleElement } from "../use-locale-element/use-locale-element";
+import { EmptyMessageController } from "../../controllers/empty-message-controller";
 import { ListboxController } from "../../controllers/listbox-controller";
 import { PanelController } from "../../controllers/panel-controller";
 import { ResultsAnnouncementController } from "../../controllers/results-announcement-controller";
@@ -13,7 +14,7 @@ import "../use-caret/use-caret";
 import "../use-selectedcontent/use-selectedcontent";
 import strings from "./use-select-panel-input.strings.json";
 
-const OWN_SLOTS = new Set(["trigger", "selectedcontent", "tabs"]);
+const OWN_SLOTS = new Set(["trigger", "selectedcontent", "tabs", "empty"]);
 
 const OWN_SELECTED_CONTENT_SELECTOR =
   ':scope > use-selectedcontent:not([for]):is(:not([slot]), [slot="selectedcontent"])';
@@ -136,6 +137,18 @@ function cloneNodes(nodes: Node[]) {
  * results". Hidden and disabled options aren't counted. Set the `results` string to `""` to
  * announce something else yourself.
  *
+ * **Empty message.** Elements with `slot="empty"` show below the search box while no option is
+ * visible, such as a sentence with a link to add a record. A disabled option counts as visible. The
+ * message describes the search box, so it's read when the panel opens with nothing in it, and its
+ * text is announced after a search in place of "No results", unless `results` is `""`. Tab reaches
+ * its links and buttons, and focus moves to the search box if options come back while it's on one.
+ *
+ * ```html
+ * <use-select-panel-input>
+ *   <p slot="empty">No tasks match. <a href="/tasks/new">Add a task</a></p>
+ * </use-select-panel-input>
+ * ```
+ *
  * **Multiple.** With `multiple`, each pick adds the option or, when it's already picked, removes
  * it. The panel stays open, with the search text selected for the next search. It posts `name`
  * once per value and shows a copy of each picked option, each wrapped in a `<span>`. Removing
@@ -150,6 +163,7 @@ function cloneNodes(nodes: Node[]) {
  * @slot selectedcontent - The element that shows the value: a copy of the picked option, or the
  * placeholder.
  * @slot tabs - Controls above the options, such as filters, reachable by Tab.
+ * @slot empty - A message shown while no option is visible.
  * @csspart trigger - The default trigger.
  * @csspart selectedcontent - Where the default trigger shows the value when no element fills the
  * `selectedcontent` slot.
@@ -157,7 +171,9 @@ function cloneNodes(nodes: Node[]) {
  * @csspart panel - The popover holding the search box, the tabs and the options.
  * @csspart search - The search box.
  * @csspart listbox - The element around the options.
+ * @csspart empty - The `empty` slot itself.
  * @cssstate open - The panel is showing.
+ * @cssstate empty - No option is visible, whether or not there's a message in the `empty` slot.
  * @cssstate placeholder-shown - Nothing is picked, so the selected content holds the placeholder.
  * @cssstate disabled - The select panel is disabled, directly or by a disabled `fieldset`.
  * @fires use-pick - A `UsePickEvent` fired on the picked `use-option`, bubbling, with the modifier
@@ -233,6 +249,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   #panelController: PanelController | null = null;
   #listboxController: ListboxController | null = null;
   #resultsAnnouncement = new ResultsAnnouncementController(this, () => this.#resultsMessage());
+  #emptyMessage: EmptyMessageController;
   #mutationObserver: MutationObserver;
   #attributes = new LightDomAttributesController(this);
   #renderedSelectedContent = new WeakMap<HTMLElement, Node[]>();
@@ -240,6 +257,11 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   constructor() {
     super();
     this.#internals = this.attachInternals();
+    this.#emptyMessage = new EmptyMessageController(this, {
+      internals: this.#internals,
+      getOptions: () => this.options,
+      getSearch: () => this.searchInput,
+    });
     this.#mutationObserver = new MutationObserver((records) => this.#handleMutations(records));
   }
 
@@ -682,7 +704,8 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
 
   #resultsMessage() {
     const count = this.#listboxController?.availableOptions.length ?? 0;
-    return this.string("results", { count });
+    const results = this.string("results", { count });
+    return (results && this.#emptyMessage.shown && this.#emptyMessage.text) || results;
   }
 
   #handleFilter = {
@@ -777,6 +800,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
       return;
     }
 
+    this.requestUpdate();
     this.#syncOptionSelection();
     this.#listboxController?.optionsChanged();
     this.#resultsAnnouncement.resultsChanged();
@@ -805,8 +829,13 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
       return;
     }
 
+    this.requestUpdate();
     this.#syncOptionSelection();
     this.#listboxController?.optionsChanged();
+  };
+
+  #handleEmptySlotChange = () => {
+    this.requestUpdate();
   };
 
   #handleTriggerSlotChange = () => {
@@ -864,6 +893,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
 
   render() {
     const searchPlaceholder = this.searchPlaceholder || this.string("search");
+    const showEmptyMessage = this.#emptyMessage.shown;
 
     return html`
       <slot name="trigger" @slotchange=${this.#handleTriggerSlotChange}>
@@ -890,6 +920,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
           autocomplete="off"
           spellcheck="false"
           aria-label=${searchPlaceholder}
+          aria-describedby=${showEmptyMessage ? "empty" : nothing}
           placeholder=${searchPlaceholder}
         />
         <slot
@@ -906,6 +937,14 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
         >
           <slot @slotchange=${this.#handleDefaultSlotChange}></slot>
         </div>
+        <slot
+          id="empty"
+          part="empty"
+          name="empty"
+          ?hidden=${!showEmptyMessage}
+          @slotchange=${this.#handleEmptySlotChange}
+          @click=${this.#handleFilter}
+        ></slot>
       </div>
     `;
   }
@@ -954,6 +993,10 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
         display: flex;
         flex-direction: column;
         overflow: auto;
+      }
+
+      [part="empty"]:not([hidden]) {
+        display: block;
       }
 
       ::slotted([role="group"]) {

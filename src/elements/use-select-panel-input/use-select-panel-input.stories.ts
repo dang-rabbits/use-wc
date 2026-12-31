@@ -167,6 +167,26 @@ export const Tabs: Story = {
 };
 
 /**
+ * An element in the `empty` slot shows while no option is visible, and a screen reader announces
+ * its text in place of "No results". Search for someone who isn't in the list to see it.
+ */
+export const EmptyMessage: Story = {
+  render: (args: UseSelectPanelInput, context) => html`
+    ${personStyles}
+    <label for="${context.id}-person">Bill to</label>
+    <use-select-panel-input
+      id="${context.id}-person"
+      name="person_id"
+      placeholder=${args.placeholder}
+      @search=${filterOptions}
+    >
+      ${personOptions()}
+      <div slot="empty">Nobody matches. <a href="#new-person">Add a person</a></div>
+    </use-select-panel-input>
+  `,
+};
+
+/**
  * Any element can show the value by taking `slot="selectedcontent"`, such as a `div` the page
  * styles for the field.
  */

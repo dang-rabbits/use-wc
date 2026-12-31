@@ -189,6 +189,23 @@ export const KeepOpen: Story = {
   `,
 };
 
+/**
+ * An element in the `empty` slot shows while no option is visible, and a screen reader announces
+ * its text in place of "No results". Search for something that isn't in the list to see it.
+ */
+export const EmptyMessage: Story = {
+  render: () => html`
+    ${taskStyles}
+    <div>
+      <use-search-panel label="Start timer" @search=${filterOptions} @use-pick=${startTimer}>
+        ${taskOptions()}
+        <div slot="empty">No tasks match. <a href="#new-task">Add a task</a></div>
+      </use-search-panel>
+      <output></output>
+    </div>
+  `,
+};
+
 const destinations = [
   { id: "projects", title: "Projects", hash: "#projects" },
   { id: "tasks", title: "Tasks", hash: "#tasks" },
