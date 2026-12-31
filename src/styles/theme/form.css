@@ -54,7 +54,7 @@
       line-height: var(--usewc-layout-form-helper-text-line-height);
     }
 
-    &:has(:is(:user-invalid, [aria-invalid="true"])) {
+    &:has(:is(:user-invalid, :state(user-invalid), [aria-invalid="true"])) {
       > p {
         --usewc-color-link-text-static: var(--usewc-color-form-helper-text-invalid);
         --usewc-color-link-text-hover: var(--usewc-color-form-helper-text-invalid-link-hover);
