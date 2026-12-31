@@ -86,6 +86,40 @@ export const Invalid: Story = {
   `,
 };
 
+/**
+ * A link in an error message takes the message's color, so the sentence reads as one. Links in a valid field's description keep the standard link color.
+ */
+export const InvalidWithLink: Story = {
+  name: "Invalid with link",
+  render: () => html`
+    <div style=${stack}>
+      <use-field>
+        <label for="use-field-invalid-link">Company</label>
+        <input
+          id="use-field-invalid-link"
+          value="Acme"
+          aria-invalid="true"
+          aria-describedby="use-field-invalid-link-error"
+        />
+        <p id="use-field-invalid-link-error">
+          Can't be changed while there are <a href="#invoices">3 draft invoices</a>.
+        </p>
+      </use-field>
+      <use-field>
+        <label for="use-field-valid-link">Company</label>
+        <input
+          id="use-field-valid-link"
+          value="Acme"
+          aria-describedby="use-field-valid-link-description"
+        />
+        <p id="use-field-valid-link-description">
+          Shown on every invoice. See the <a href="#naming">naming rules</a>.
+        </p>
+      </use-field>
+    </div>
+  `,
+};
+
 export const File: Story = {
   render: () => html`
     <use-field>

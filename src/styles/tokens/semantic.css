@@ -89,6 +89,8 @@
   /* - Color */
   --usewc-color-form-helper-text: var(--usewc-color-gray-500);
   --usewc-color-form-helper-text-invalid: var(--usewc-color-red-600);
+  --usewc-color-form-helper-text-invalid-link-hover: var(--usewc-color-red-700);
+  --usewc-color-form-helper-text-invalid-link-active: var(--usewc-color-red-800);
   --usewc-color-form-label-text: var(--usewc-color-gray-700);
   /* - Effect */
   --usewc-effect-form-helper-text-invalid-icon-mask-image: var(--usewc-icon-warning);
@@ -907,6 +909,8 @@
     --usewc-color-form-label-text: var(--usewc-color-graphite-100);
     --usewc-color-form-helper-text: var(--usewc-color-graphite-400);
     --usewc-color-form-helper-text-invalid: var(--usewc-color-red-400);
+    --usewc-color-form-helper-text-invalid-link-hover: var(--usewc-color-red-300);
+    --usewc-color-form-helper-text-invalid-link-active: var(--usewc-color-red-200);
     /* A dark control is lighter than what surrounds it, so interaction has to
        move lightness the opposite way, and its border has to run lighter
        than its own face rather than darker. It also sits a full step above
