@@ -1,0 +1,7 @@
+{
+  "badInput": "Enter a number.",
+  "valueMissing": "Enter a number to continue.",
+  "rangeUnderflow": "Enter {minimum} or more.",
+  "rangeOverflow": "Enter {maximum} or less.",
+  "stepMismatch": "Enter a number in steps of {step}."
+}

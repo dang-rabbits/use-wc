@@ -7,7 +7,8 @@
     use-date-input,
     use-time-input,
     use-datetime-input,
-    use-duration-input
+    use-duration-input,
+    use-number-input
   ):not(.appearance-native) {
     --usewc-color-input-border: var(--usewc-color-input-border-static);
     --usewc-effect-outline-width: 0;
@@ -57,11 +58,21 @@
       --usewc-effect-pointer-events: none;
     }
 
-    &:where(:user-invalid, [aria-invalid="true"], :has(:is(:user-invalid, [aria-invalid="true"]))) {
+    &:where(
+      :user-invalid,
+      :state(user-invalid),
+      [aria-invalid="true"],
+      :has(:is(:user-invalid, [aria-invalid="true"]))
+    ) {
       --usewc-color-input-border: var(--usewc-color-input-border-invalid);
     }
 
-    &:where(:user-invalid, [aria-invalid="true"], :has(:is(:user-invalid, [aria-invalid="true"]))) {
+    &:where(
+      :user-invalid,
+      :state(user-invalid),
+      [aria-invalid="true"],
+      :has(:is(:user-invalid, [aria-invalid="true"]))
+    ) {
       &:not(:where(:disabled, [aria-disabled="true"], .appearance-input)):hover:not(:focus-within),
       &:has(input:not(:is(:disabled, [aria-disabled="true"])):hover):not(:focus-within) {
         --usewc-color-input-border: var(--usewc-color-input-border-invalid-hover);
@@ -84,6 +95,28 @@
     use-theme-escape &::placeholder {
       all: revert-layer;
     }
+  }
+
+  /* The host carries the border, padding and background from the rule above, so the field inside
+     it drops its own and inherits the text styles. */
+  use-number-input:not(.appearance-native)::part(input) {
+    all: unset;
+    box-sizing: border-box;
+    display: block;
+    inline-size: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  use-theme-escape use-number-input:not(.appearance-native)::part(input) {
+    all: revert-layer;
+  }
+
+  use-number-input:not(.appearance-native)::part(input)::placeholder {
+    color: var(--usewc-color-input-text-placeholder);
+  }
+
+  use-theme-escape use-number-input:not(.appearance-native)::part(input)::placeholder {
+    all: revert-layer;
   }
 
   /* Can't join the shared input-family rule above via `:where()` the way select/textarea do —
