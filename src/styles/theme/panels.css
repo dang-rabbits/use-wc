@@ -137,6 +137,15 @@
     all: revert-layer;
   }
 
+  :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(empty) {
+    padding-inline: var(--usewc-layout-popover-menu-item-padding-inline);
+    padding-block: var(--usewc-layout-popover-menu-item-padding-block);
+  }
+
+  use-theme-escape :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(empty) {
+    all: revert-layer;
+  }
+
   /* An option is highlighted by being the active descendant, whether the pointer or the keyboard
    put it there, so it takes the same tokens as a hovered menu item, the way `use-datalist`'s do. */
   :is(use-select-panel-input, use-search-panel) use-option:hover:not(:state(active)) {

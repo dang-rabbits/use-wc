@@ -107,4 +107,6 @@ For each string, a component uses the first of these that has a value:
 
 The `searchplaceholder` attribute of `use-search-panel` and `use-select-panel-input` wins over all of these for their `search` string, so server-rendered markup can set it without a script.
 
+Both also have an `empty` slot for a message shown while no option is visible. A search that matches nothing announces its text in place of the `results` string.
+
 To translate strings across a whole app, or to deliver them from a server, use the [localization add-on](?path=/docs/localization-translations--docs).
