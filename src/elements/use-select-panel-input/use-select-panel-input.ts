@@ -14,7 +14,7 @@ import "../use-caret/use-caret";
 import "../use-selectedcontent/use-selectedcontent";
 import strings from "./use-select-panel-input.strings.json";
 
-const OWN_SLOTS = new Set(["trigger", "selectedcontent", "tabs", "empty"]);
+const OWN_SLOTS = new Set(["trigger", "selectedcontent", "tabs", "empty", "clear"]);
 
 const OWN_SELECTED_CONTENT_SELECTOR =
   ':scope > use-selectedcontent:not([for]):is(:not([slot]), [slot="selectedcontent"])';
@@ -102,6 +102,18 @@ function cloneNodes(nodes: Node[]) {
  * </use-control-set>
  * ```
  *
+ * **Clear button.** With `clearable`, a button after the trigger empties the value and moves focus
+ * to the trigger, without opening the panel. It's hidden while nothing is picked and while the
+ * select panel is disabled. An element with `slot="clear"`, such as an `<svg>`, replaces its icon;
+ * the button names itself from the `clear` string and the label, so the icon needs no text. It
+ * stays beside a `<button>` that replaces the default trigger too.
+ *
+ * ```html
+ * <use-select-panel-input id="person" name="person_id" clearable>
+ *   <use-option value="1" selected>Ada Lovelace</use-option>
+ * </use-select-panel-input>
+ * ```
+ *
  * **Panel.** A popover anchored below the button that opened it. A click outside or Escape closes
  * it, and focus returns to that button. While it's open, focus is trapped in it, and Tab goes
  * round the search box and anything tabbable in the `tabs` slot, such as a segmented control that
@@ -164,7 +176,10 @@ function cloneNodes(nodes: Node[]) {
  * placeholder.
  * @slot tabs - Controls above the options, such as filters, reachable by Tab.
  * @slot empty - A message shown while no option is visible.
+ * @slot clear - Replaces the clear button's icon.
  * @csspart trigger - The default trigger.
+ * @csspart clear - The button that empties the value, with `clearable`.
+ * @csspart clear-icon - The clear button's built-in icon.
  * @csspart selectedcontent - Where the default trigger shows the value when no element fills the
  * `selectedcontent` slot.
  * @csspart caret - The default trigger's built-in caret, `use-caret`'s `icon-default`.
@@ -175,13 +190,14 @@ function cloneNodes(nodes: Node[]) {
  * @cssstate open - The panel is showing.
  * @cssstate empty - No option is visible, whether or not there's a message in the `empty` slot.
  * @cssstate placeholder-shown - Nothing is picked, so the selected content holds the placeholder.
+ * @cssstate clear-shown - The clear button is showing.
  * @cssstate disabled - The select panel is disabled, directly or by a disabled `fieldset`.
  * @fires use-pick - A `UsePickEvent` fired on the picked `use-option`, bubbling, with the modifier
  * keys held on the Enter key press or click that picked it. Cancel it to leave the value unchanged,
  * the panel open, and a link in the option unfollowed; uncanceled, a link in the option is followed
  * as in `use-search-panel`.
- * @fires input - Fired when a pick or `clear()` changes the value.
- * @fires change - Fired after `input` when a pick or `clear()` changes the value.
+ * @fires input - Fired when a pick, `clear()` or the clear button changes the value.
+ * @fires change - Fired after `input` when a pick, `clear()` or the clear button changes the value.
  * @fires search - Fired on every change to the search text; read it from `query`.
  * @attr anchoralign `"<block> <inline>"`, `"start" | "end"` for the block side and `"start" |
  * "center" | "end"` for the inline alignment: Aligns the panel relative to the trigger. Defaults to
@@ -216,6 +232,10 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
   @property({ type: Boolean, reflect: true })
   required = false;
 
+  /** Shows a button after the trigger that empties the value, while something is picked. */
+  @property({ type: Boolean, reflect: true })
+  clearable = false;
+
   @property({ type: String, reflect: true })
   anchoralign = "end start";
 
@@ -237,6 +257,9 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
 
   @query('[part="selectedcontent"]', true)
   private selectedContentFallback!: HTMLElement;
+
+  @query('[part="clear"]')
+  private clearButton!: HTMLButtonElement | null;
 
   #internals: ElementInternals;
   #values: string[] = [];
@@ -485,6 +508,10 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
       this.#syncDisabled();
     }
 
+    if (changed.has("clearable")) {
+      this.#syncClearState();
+    }
+
     if (changed.has("required")) {
       this.#internals.ariaRequired = String(this.required);
       this.#syncValidity();
@@ -622,6 +649,11 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
 
   #syncPlaceholderState() {
     this.#setState("placeholder-shown", this.#values.length === 0);
+    this.#syncClearState();
+  }
+
+  #syncClearState() {
+    this.#setState("clear-shown", this.clearable && !this.#isDisabled && this.#values.length > 0);
   }
 
   #syncOptionSelection() {
@@ -668,6 +700,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
     const disabled = this.#isDisabled;
     this.#internals.ariaDisabled = String(disabled);
     this.#setState("disabled", disabled);
+    this.#syncClearState();
     this.#panelController?.syncDisabled();
   }
 
@@ -686,6 +719,11 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
       const selectedContent = this.#selectedContent;
       const names = selectedContent ? [...labels, selectedContent] : labels;
       this.defaultTrigger.ariaLabelledByElements = labels.length > 0 ? names : null;
+    }
+
+    if (this.clearButton) {
+      this.clearButton.ariaLabelledByElements =
+        labels.length > 0 ? [this.clearButton, ...labels] : null;
     }
   }
 
@@ -818,6 +856,11 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
     }
   };
 
+  #handleClearClick = () => {
+    this.trigger?.focus();
+    this.clear();
+  };
+
   #handleSelectedContentConnect = () => {
     if (this.#initialized) {
       this.#renderSelectedContent();
@@ -909,6 +952,18 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
           <use-caret variant="select" exportparts="icon-default: caret"></use-caret>
         </button>
       </slot>
+      ${
+        this.clearable
+          ? html`<button
+              type="button"
+              part="clear"
+              aria-label=${this.string("clear")}
+              @click=${this.#handleClearClick}
+            >
+              <slot name="clear"><span part="clear-icon" aria-hidden="true">×</span></slot>
+            </button>`
+          : nothing
+      }
       <div id="panel" part="panel" role="dialog" popover="auto">
         <input
           part="search"
@@ -953,7 +1008,7 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
     anchorPositioningStyles("", ' [part="panel"]:popover-open'),
     css`
       :host {
-        display: inline-block;
+        display: inline-flex;
         vertical-align: middle;
       }
 
@@ -966,9 +1021,23 @@ export class UseSelectPanelInput extends LocalizedElement(UseLocaleElement, stri
         align-items: center;
         gap: 0.5em;
         box-sizing: border-box;
-        inline-size: 100%;
+        flex: 1 1 auto;
+        min-inline-size: 0;
         text-align: start;
         font: inherit;
+      }
+
+      [part="clear"] {
+        display: none;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        font: inherit;
+      }
+
+      :host(:state(clear-shown)) [part="clear"] {
+        display: flex;
       }
 
       ::slotted([slot="selectedcontent"]),

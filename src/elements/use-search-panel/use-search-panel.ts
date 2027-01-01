@@ -476,7 +476,7 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
     anchorPositioningStyles("", ' [part="panel"]:popover-open'),
     css`
       :host {
-        display: inline-block;
+        display: inline-flex;
         vertical-align: middle;
       }
 
@@ -489,7 +489,8 @@ export class UseSearchPanel extends LocalizedElement(UseLocaleElement, strings) 
         align-items: center;
         gap: 0.5em;
         box-sizing: border-box;
-        inline-size: 100%;
+        flex: 1 1 auto;
+        min-inline-size: 0;
         text-align: start;
         font: inherit;
       }

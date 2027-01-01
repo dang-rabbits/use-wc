@@ -83,6 +83,7 @@ const meta: Meta<UseSelectPanelInput> = {
     disabled: false,
     required: false,
     multiple: false,
+    clearable: false,
   },
   render: (args: UseSelectPanelInput, context) => html`
     ${personStyles}
@@ -95,6 +96,7 @@ const meta: Meta<UseSelectPanelInput> = {
       ?disabled=${args.disabled}
       ?required=${args.required}
       ?multiple=${args.multiple}
+      ?clearable=${args.clearable}
       @search=${filterOptions}
     >
       <use-selectedcontent></use-selectedcontent>
@@ -298,6 +300,26 @@ export const Multiple: Story = {
       </use-select-panel-input>
       <p>Form data: <output></output></p>
     </form>
+  `,
+};
+
+/**
+ * With `clearable`, a button after the trigger empties the value and moves focus to the trigger.
+ * It's there only while something is picked. An element with `slot="clear"` replaces its icon.
+ */
+export const Clearable: Story = {
+  render: (args: UseSelectPanelInput, context) => html`
+    ${personStyles}
+    <label for="${context.id}-person">Bill to</label>
+    <use-select-panel-input
+      id="${context.id}-person"
+      name="person_id"
+      placeholder=${args.placeholder}
+      clearable
+      @search=${filterOptions}
+    >
+      ${personOptions("1")}
+    </use-select-panel-input>
   `,
 };
 
