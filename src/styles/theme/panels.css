@@ -10,7 +10,8 @@
    then revert a trigger that its base twin had left themed. */
 @layer use-theme.panels {
   :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(trigger),
-  :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(search) {
+  :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(search),
+  use-select-panel-input:not(.appearance-native)::part(clear) {
     --usewc-color-input-border: var(--usewc-color-input-border-static);
     --usewc-effect-outline-width: 0;
 
@@ -30,7 +31,8 @@
   }
 
   use-theme-escape :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(trigger),
-  use-theme-escape :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(search) {
+  use-theme-escape :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(search),
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear) {
     all: revert-layer;
   }
 
@@ -43,21 +45,47 @@
     all: revert-layer;
   }
 
-  :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(trigger):hover {
+  :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(trigger):hover,
+  use-select-panel-input:not(.appearance-native)::part(clear):hover {
     --usewc-color-input-border: var(--usewc-color-input-border-hover);
   }
 
-  use-theme-escape :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(trigger):hover {
+  use-theme-escape :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(trigger):hover,
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear):hover {
+    all: revert-layer;
+  }
+
+  /* The default trigger and the clear button look like one field, so hovering either one changes
+     the border of both. `:where()` keeps this below the invalid border further down. */
+  use-select-panel-input:not(.appearance-native):where(
+      :state(clear-shown):hover:not(:state(open), :has(> button[slot="trigger"]))
+    )::part(trigger),
+  use-select-panel-input:not(.appearance-native):where(
+      :state(clear-shown):hover:not(:state(open), :has(> button[slot="trigger"]))
+    )::part(clear) {
+    --usewc-color-input-border: var(--usewc-color-input-border-hover);
+  }
+
+  use-theme-escape
+    use-select-panel-input:not(.appearance-native):where(
+      :state(clear-shown):hover:not(:state(open), :has(> button[slot="trigger"]))
+    )::part(trigger),
+  use-theme-escape
+    use-select-panel-input:not(.appearance-native):where(
+      :state(clear-shown):hover:not(:state(open), :has(> button[slot="trigger"]))
+    )::part(clear) {
     all: revert-layer;
   }
 
   :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(trigger):focus-visible,
+  use-select-panel-input:not(.appearance-native)::part(clear):focus-visible,
   :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(search):focus {
     --usewc-color-input-border: var(--usewc-color-input-border-focus);
     --usewc-effect-outline-width: var(--usewc-effect-outline-size);
   }
 
   use-theme-escape :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(trigger):focus-visible,
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear):focus-visible,
   use-theme-escape :is(use-select-panel-input, use-search-panel):not(.appearance-native)::part(search):focus {
     all: revert-layer;
   }
@@ -71,12 +99,171 @@
     all: revert-layer;
   }
 
-  use-select-panel-input:not(.appearance-native):is(:user-invalid, [aria-invalid="true"])::part(trigger) {
+  use-select-panel-input:not(.appearance-native):is(:user-invalid, [aria-invalid="true"])::part(trigger),
+  use-select-panel-input:not(.appearance-native):is(:user-invalid, [aria-invalid="true"])::part(clear) {
     --usewc-color-input-border: var(--usewc-color-input-border-invalid);
   }
 
   use-theme-escape
-    use-select-panel-input:not(.appearance-native):is(:user-invalid, [aria-invalid="true"])::part(trigger) {
+    use-select-panel-input:not(.appearance-native):is(:user-invalid, [aria-invalid="true"])::part(trigger),
+  use-theme-escape
+    use-select-panel-input:not(.appearance-native):is(:user-invalid, [aria-invalid="true"])::part(clear) {
+    all: revert-layer;
+  }
+
+  /* The clear button sits after the trigger the way a `use-control-set` child sits after its
+     neighbor, with square touching corners and the hovered or focused one on top. */
+  use-select-panel-input:not(.appearance-native):state(clear-shown) {
+    isolation: isolate;
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native):state(clear-shown) {
+    all: revert-layer;
+  }
+
+  use-select-panel-input:not(.appearance-native)::part(clear) {
+    margin-inline-start: var(--usewc-layout-control-set-gap);
+    cursor: default;
+    --usewc-local-input-clear-icon-background-color: var(--usewc-effect-input-clear-icon-background-color);
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear) {
+    all: revert-layer;
+  }
+
+  use-select-panel-input:not(.appearance-native):state(clear-shown)::part(trigger):hover,
+  use-select-panel-input:not(.appearance-native):state(clear-shown)
+    > button[slot="trigger"]:not(.appearance-native):hover,
+  use-select-panel-input:not(.appearance-native)::part(clear):hover {
+    z-index: 1;
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native):state(clear-shown)::part(trigger):hover,
+  use-theme-escape
+    use-select-panel-input:not(.appearance-native):state(clear-shown)
+    > button[slot="trigger"]:not(.appearance-native):hover,
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear):hover {
+    all: revert-layer;
+  }
+
+  use-select-panel-input:not(.appearance-native):state(clear-shown)::part(trigger):focus-visible,
+  use-select-panel-input:not(.appearance-native):state(clear-shown)
+    > button[slot="trigger"]:not(.appearance-native):focus-visible,
+  use-select-panel-input:not(.appearance-native)::part(clear):focus-visible {
+    z-index: 2;
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native):state(clear-shown)::part(trigger):focus-visible,
+  use-theme-escape
+    use-select-panel-input:not(.appearance-native):state(clear-shown)
+    > button[slot="trigger"]:not(.appearance-native):focus-visible,
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear):focus-visible {
+    all: revert-layer;
+  }
+
+  use-select-panel-input:not(.appearance-native)::part(clear-icon) {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-indent: 100%;
+    inline-size: var(--usewc-layout-input-clear-icon-size);
+    block-size: var(--usewc-layout-input-clear-icon-size);
+    background-color: var(--usewc-local-input-clear-icon-background-color);
+    mask-image: var(--usewc-effect-input-clear-icon-mask-image);
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear-icon) {
+    all: revert-layer;
+  }
+
+  use-select-panel-input:not(.appearance-native)::part(clear):is(:hover, :focus-visible) {
+    --usewc-local-input-clear-icon-background-color: var(--usewc-effect-input-clear-icon-background-color-hover);
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear):is(:hover, :focus-visible) {
+    all: revert-layer;
+  }
+
+  /* `use-control-set` squares the touching corners of its children, but here the border is on the
+     trigger and the clear button rather than on the child itself, so they square their own. */
+  use-select-panel-input:not(.appearance-native)::part(clear),
+  use-control-set
+    > :is(use-select-panel-input, use-search-panel):not(.appearance-native):not(:first-child)::part(trigger),
+  use-control-set
+    > :is(use-select-panel-input, use-search-panel):not(.appearance-native):not(:first-child)
+    > button[slot="trigger"]:not(.appearance-native) {
+    border-start-start-radius: var(--usewc-effect-control-set-border-radius-sequential);
+    border-end-start-radius: var(--usewc-effect-control-set-border-radius-sequential);
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear),
+  use-theme-escape
+    use-control-set
+    > :is(use-select-panel-input, use-search-panel):not(.appearance-native):not(:first-child)::part(trigger),
+  use-theme-escape
+    use-control-set
+    > :is(use-select-panel-input, use-search-panel):not(.appearance-native):not(:first-child)
+    > button[slot="trigger"]:not(.appearance-native) {
+    all: revert-layer;
+  }
+
+  use-select-panel-input:not(.appearance-native):state(clear-shown)::part(trigger),
+  use-select-panel-input:not(.appearance-native):state(clear-shown) > button[slot="trigger"]:not(.appearance-native),
+  use-control-set
+    > :is(use-select-panel-input, use-search-panel):not(.appearance-native):not(:last-child)::part(trigger),
+  use-control-set
+    > :is(use-select-panel-input, use-search-panel):not(.appearance-native):not(:last-child)
+    > button[slot="trigger"]:not(.appearance-native),
+  use-control-set
+    > :is(use-select-panel-input, use-search-panel):not(.appearance-native):not(:last-child)::part(clear) {
+    border-start-end-radius: var(--usewc-effect-control-set-border-radius-sequential);
+    border-end-end-radius: var(--usewc-effect-control-set-border-radius-sequential);
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native):state(clear-shown)::part(trigger),
+  use-theme-escape
+    use-select-panel-input:not(.appearance-native):state(clear-shown)
+    > button[slot="trigger"]:not(.appearance-native),
+  use-theme-escape
+    use-control-set
+    > :is(use-select-panel-input, use-search-panel):not(.appearance-native):not(:last-child)::part(trigger),
+  use-theme-escape
+    use-control-set
+    > :is(use-select-panel-input, use-search-panel):not(.appearance-native):not(:last-child)
+    > button[slot="trigger"]:not(.appearance-native),
+  use-theme-escape
+    use-control-set
+    > :is(use-select-panel-input, use-search-panel):not(.appearance-native):not(:last-child)::part(clear) {
+    all: revert-layer;
+  }
+
+  /* Beside the default trigger, the clear button has no line or gap before it. A page's own
+     trigger has a button's background, so the line stays there. */
+  use-select-panel-input:not(.appearance-native):state(clear-shown):not(:has(> button[slot="trigger"]))::part(trigger) {
+    border-inline-end-width: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  use-theme-escape
+    use-select-panel-input:not(.appearance-native):state(clear-shown):not(
+      :has(> button[slot="trigger"])
+    )::part(trigger) {
+    all: revert-layer;
+  }
+
+  use-select-panel-input:not(.appearance-native):state(clear-shown):not(:has(> button[slot="trigger"]))::part(clear) {
+    margin-inline-start: 0;
+    border-inline-start-width: 0;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  use-theme-escape
+    use-select-panel-input:not(.appearance-native):state(clear-shown):not(:has(> button[slot="trigger"]))::part(clear) {
     all: revert-layer;
   }
 

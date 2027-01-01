@@ -90,6 +90,39 @@ export const SearchBox: Story = {
 };
 
 /**
+ * A `use-select-panel-input` joins a set through its trigger and, with `clearable`, its clear button. Only the set's outer corners are round, whichever position the select panel takes and whether or not the clear button is showing.
+ */
+export const SelectPanel: Story = {
+  name: "Select panel",
+  render: () => html`
+    <div style=${stack}>
+      <use-control-set>
+        <button type="button">View</button>
+        <use-select-panel-input aria-label="Bill to" placeholder="Choose a person" clearable>
+          <use-option value="1" selected>Ada Lovelace</use-option>
+          <use-option value="2">Grace Hopper</use-option>
+        </use-select-panel-input>
+      </use-control-set>
+      <use-control-set>
+        <button type="button">Previous</button>
+        <use-select-panel-input aria-label="Attendee" placeholder="Choose a person" clearable>
+          <use-option value="1" selected>Ada Lovelace</use-option>
+          <use-option value="2">Grace Hopper</use-option>
+        </use-select-panel-input>
+        <button type="button">Next</button>
+      </use-control-set>
+      <use-control-set>
+        <use-select-panel-input aria-label="Assignee" placeholder="Choose a person" clearable>
+          <use-option value="1">Ada Lovelace</use-option>
+          <use-option value="2">Grace Hopper</use-option>
+        </use-select-panel-input>
+        <button type="button">Assign</button>
+      </use-control-set>
+    </div>
+  `,
+};
+
+/**
  * Toggle buttons in a set make a formatting toolbar. `aria-pressed="true"` holds a format that's on in its pressed look, and `aria-pressed="mixed"` reads the same way for a selection it only partly covers.
  */
 export const Toolbar: Story = {

@@ -12,6 +12,7 @@ import { UseOption } from "../use-option/use-option";
 import { notifyStringsChange, setStringResolver } from "../../utils/strings";
 import { morph, removeAttributes, replaceWithClone, settle } from "../../utils/morph-test-helpers";
 import { idiomorphCallbacks } from "../../morph/morph";
+import { accessibilityInfo } from "../../utils/accessibility-test-helpers";
 import "../../styles/tokens.css";
 import "../../styles/theme.css";
 
@@ -479,6 +480,170 @@ describe("use-select-panel-input", () => {
       selectPanel.dispatchEvent(command);
 
       expect(selectPanel.value).toBe("");
+    });
+  });
+
+  describe("clear button", () => {
+    function clearButton(selectPanel: UseSelectPanelInput) {
+      return selectPanel.shadowRoot?.querySelector<HTMLButtonElement>('[part="clear"]') ?? null;
+    }
+
+    function isClearShown(selectPanel: UseSelectPanelInput) {
+      return Boolean(clearButton(selectPanel)?.checkVisibility());
+    }
+
+    function clearableSelectPanel(content: TemplateResult) {
+      return html`<use-select-panel-input
+        id="fruit"
+        name="fruit"
+        placeholder="Choose a fruit"
+        clearable
+        >${content}</use-select-panel-input
+      >`;
+    }
+
+    it("isn't rendered without clearable", async () => {
+      const { selectPanel } = await renderSelectPanel(defaultSelectPanel(fruitOptionsWithApple));
+
+      expect(clearButton(selectPanel)).toBeNull();
+      expect(selectPanel.matches(":state(clear-shown)")).toBe(false);
+    });
+
+    it("empties the value, fires input and change, and focuses the trigger without opening", async () => {
+      const { form, selectPanel, trigger } = await renderSelectPanel(
+        clearableSelectPanel(fruitOptionsWithApple),
+      );
+      const events: string[] = [];
+      selectPanel.addEventListener("input", () => events.push("input"));
+      selectPanel.addEventListener("change", () => events.push("change"));
+
+      await userEvent.click(clearButton(selectPanel) as HTMLButtonElement);
+
+      expect(new FormData(form).get("fruit")).toBe("");
+      expect(events).toEqual(["input", "change"]);
+      expect(selectPanel.shadowRoot?.activeElement).toBe(trigger);
+      expect(isOpen(selectPanel)).toBe(false);
+      expect(isClearShown(selectPanel)).toBe(false);
+    });
+
+    it("is reached by Tab after the trigger and works from the keyboard", async () => {
+      const { selectPanel, trigger } = await renderSelectPanel(
+        clearableSelectPanel(fruitOptionsWithApple),
+      );
+
+      trigger.focus();
+      await userEvent.keyboard("{Tab}");
+
+      expect(selectPanel.shadowRoot?.activeElement).toBe(clearButton(selectPanel));
+
+      await userEvent.keyboard("{Enter}");
+
+      expect(selectPanel.value).toBe("");
+      expect(selectPanel.shadowRoot?.activeElement).toBe(trigger);
+      expect(isOpen(selectPanel)).toBe(false);
+    });
+
+    it("shows only while something is picked", async () => {
+      const { form, selectPanel, options } = await renderSelectPanel(
+        clearableSelectPanel(fruitOptions),
+      );
+
+      expect(isClearShown(selectPanel)).toBe(false);
+
+      await openPanel(selectPanel);
+      options[0].click();
+
+      expect(isClearShown(selectPanel)).toBe(true);
+      expect(selectPanel.matches(":state(clear-shown)")).toBe(true);
+
+      form.reset();
+
+      expect(isClearShown(selectPanel)).toBe(false);
+    });
+
+    it("is hidden while disabled, directly or by a fieldset", async () => {
+      render(html` <fieldset>${clearableSelectPanel(fruitOptionsWithApple)}</fieldset> `);
+      const fieldset = document.querySelector("fieldset") as HTMLFieldSetElement;
+      const selectPanel = document.querySelector("use-select-panel-input") as UseSelectPanelInput;
+      await selectPanel.updateComplete;
+
+      expect(isClearShown(selectPanel)).toBe(true);
+
+      selectPanel.disabled = true;
+      await selectPanel.updateComplete;
+
+      expect(isClearShown(selectPanel)).toBe(false);
+
+      selectPanel.disabled = false;
+      await selectPanel.updateComplete;
+      fieldset.disabled = true;
+
+      expect(isClearShown(selectPanel)).toBe(false);
+
+      fieldset.disabled = false;
+
+      expect(isClearShown(selectPanel)).toBe(true);
+    });
+
+    it("closes an open panel and empties every value with multiple", async () => {
+      const { selectPanel, options, trigger } = await renderSelectPanel(
+        html`<use-select-panel-input id="fruit" name="fruit" multiple clearable>
+          ${fruitOptionsWithApple}
+        </use-select-panel-input>`,
+      );
+      await openPanel(selectPanel);
+      options[2].click();
+
+      expect(selectPanel.values).toEqual(["apple", "cherry"]);
+
+      await userEvent.click(clearButton(selectPanel) as HTMLButtonElement);
+      await waitFor(() => !isOpen(selectPanel), "the panel to close");
+
+      expect(selectPanel.values).toEqual([]);
+      expect(selectPanel.shadowRoot?.activeElement).toBe(trigger);
+    });
+
+    it("is named by the clear string and the label", async () => {
+      const { selectPanel } = await renderSelectPanel(clearableSelectPanel(fruitOptionsWithApple));
+      const { role, name } = await accessibilityInfo(clearButton(selectPanel) as HTMLButtonElement);
+
+      expect(role).toBe("button");
+      expect(name).toBe("Clear Fruit");
+    });
+
+    it("takes its own icon from the clear slot, which isn't an option", async () => {
+      const { selectPanel } = await renderSelectPanel(
+        clearableSelectPanel(html`
+          <svg slot="clear" aria-hidden="true" width="10" height="10"></svg>
+          ${fruitOptionsWithApple}
+        `),
+      );
+      const icon = selectPanel.querySelector("svg") as SVGElement;
+
+      expect(icon.assignedSlot?.name).toBe("clear");
+      expect(selectPanel.options).toHaveLength(3);
+
+      await userEvent.click(icon);
+
+      expect(selectPanel.value).toBe("");
+      expect(isOpen(selectPanel)).toBe(false);
+    });
+
+    it("works beside a custom trigger", async () => {
+      const { selectPanel } = await renderSelectPanel(
+        clearableSelectPanel(html`
+          <button type="button" id="custom"><use-selectedcontent></use-selectedcontent></button>
+          ${fruitOptionsWithApple}
+        `),
+      );
+      const custom = selectPanel.querySelector("#custom") as HTMLButtonElement;
+
+      await userEvent.click(clearButton(selectPanel) as HTMLButtonElement);
+
+      expect(selectPanel.value).toBe("");
+      expect(custom.textContent?.trim()).toBe("Choose a fruit");
+      expect(document.activeElement).toBe(custom);
+      expect(isOpen(selectPanel)).toBe(false);
     });
   });
 
@@ -997,6 +1162,23 @@ describe("use-select-panel-input", () => {
       expect(selectedContent.assignedSlot?.name).toBe("selectedcontent");
       expect(selectedContent.textContent).toBe("Apple");
       expect(selectPanel.value).toBe("apple");
+    });
+
+    it("keeps showing its clear button after the server markup is morphed over it", async () => {
+      const markup = `<use-select-panel-input id="fruit" name="fruit" clearable>
+        <use-option value="apple" selected>Apple</use-option>
+      </use-select-panel-input>`;
+      const selectPanel = await renderFromMarkup(markup);
+      const clearButton = selectPanel.shadowRoot?.querySelector('[part="clear"]') as HTMLElement;
+
+      morph(selectPanel, markup);
+      await settle();
+
+      expect(clearButton.checkVisibility()).toBe(true);
+
+      await userEvent.click(clearButton);
+
+      expect(selectPanel.value).toBe("");
     });
   });
 });
