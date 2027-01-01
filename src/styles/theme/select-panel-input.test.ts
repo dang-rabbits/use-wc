@@ -1,4 +1,4 @@
-import { expect, describe, it } from "vite-plus/test";
+import { expect, describe, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-lit";
 import { html } from "lit";
@@ -142,6 +142,39 @@ describe("select panel corners", () => {
     expect(getComputedStyle(clear).borderTopColor).toBe(getComputedStyle(trigger).borderTopColor);
   });
 
+  it("gives the whole field the hover border while the panel is open", async () => {
+    render(html`${selectPanel("opened")}`);
+    await settled();
+    const trigger = part("opened", "trigger");
+    const clear = part("opened", "clear");
+    const restingColor = getComputedStyle(clear).borderTopColor;
+
+    (document.getElementById("opened") as UseSelectPanelInput).show();
+    await vi.waitFor(() =>
+      expect(document.getElementById("opened")!.matches(":state(open)")).toBe(true),
+    );
+    await userEvent.hover(part("opened", "search"));
+
+    expect(getComputedStyle(clear).borderTopColor).not.toBe(restingColor);
+    expect(getComputedStyle(trigger).borderTopColor).toBe(getComputedStyle(clear).borderTopColor);
+  });
+
+  it("insets a rounded background behind the hovered clear button", async () => {
+    render(html`${selectPanel("chip")}`);
+    await settled();
+    const clear = part("chip", "clear");
+    const restingBackground = getComputedStyle(clear, "::before").backgroundColor;
+
+    await userEvent.hover(clear);
+
+    const style = getComputedStyle(clear, "::before");
+    expect(style.backgroundColor).not.toBe(restingBackground);
+    expect(style.borderTopLeftRadius).not.toBe("0px");
+    expect(parseFloat(style.top)).toBeGreaterThan(0);
+    expect(parseFloat(style.right)).toBeGreaterThan(0);
+    expect(parseFloat(style.width)).toBeCloseTo(parseFloat(style.height), 0);
+  });
+
   it("keeps the invalid border while hovered", async () => {
     render(html`${selectPanel("invalid")}`);
     await settled();
@@ -258,5 +291,6 @@ describe("select panel corners", () => {
 
     expect(look(part("escaped", "clear"))).toEqual(nativeLook);
     expect(getComputedStyle(part("escaped", "clear")).zIndex).toBe("auto");
+    expect(getComputedStyle(part("escaped", "clear"), "::before").content).toBe("none");
   });
 });

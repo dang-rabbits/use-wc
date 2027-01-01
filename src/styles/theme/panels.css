@@ -55,24 +55,25 @@
     all: revert-layer;
   }
 
-  /* The default trigger and the clear button look like one field, so hovering either one changes
-     the border of both. `:where()` keeps this below the invalid border further down. */
+  /* The default trigger and the clear button look like one field, so hovering either one, or having
+     the panel open, changes the border of both. `:where()` keeps this below the invalid border
+     further down. */
   use-select-panel-input:not(.appearance-native):where(
-      :state(clear-shown):hover:not(:state(open), :has(> button[slot="trigger"]))
+      :is(:state(clear-shown):hover, :state(open)):not(:has(> button[slot="trigger"]))
     )::part(trigger),
   use-select-panel-input:not(.appearance-native):where(
-      :state(clear-shown):hover:not(:state(open), :has(> button[slot="trigger"]))
+      :is(:state(clear-shown):hover, :state(open)):not(:has(> button[slot="trigger"]))
     )::part(clear) {
     --usewc-color-input-border: var(--usewc-color-input-border-hover);
   }
 
   use-theme-escape
     use-select-panel-input:not(.appearance-native):where(
-      :state(clear-shown):hover:not(:state(open), :has(> button[slot="trigger"]))
+      :is(:state(clear-shown):hover, :state(open)):not(:has(> button[slot="trigger"]))
     )::part(trigger),
   use-theme-escape
     use-select-panel-input:not(.appearance-native):where(
-      :state(clear-shown):hover:not(:state(open), :has(> button[slot="trigger"]))
+      :is(:state(clear-shown):hover, :state(open)):not(:has(> button[slot="trigger"]))
     )::part(clear) {
     all: revert-layer;
   }
@@ -123,6 +124,9 @@
 
   use-select-panel-input:not(.appearance-native)::part(clear) {
     margin-inline-start: var(--usewc-layout-control-set-gap);
+    position: relative;
+    isolation: isolate;
+    padding-inline: calc(var(--usewc-layout-input-padding-block) + var(--usewc-layout-input-clear-inset));
     cursor: default;
     --usewc-local-input-clear-icon-background-color: var(--usewc-effect-input-clear-icon-background-color);
   }
@@ -158,6 +162,35 @@
     use-select-panel-input:not(.appearance-native):state(clear-shown)
     > button[slot="trigger"]:not(.appearance-native):focus-visible,
   use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear):focus-visible {
+    all: revert-layer;
+  }
+
+  /* The hover background is inset from the field's border, and as wide as it is tall. */
+  use-select-panel-input:not(.appearance-native)::part(clear)::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: var(--usewc-layout-input-clear-inset);
+    border-radius: var(--usewc-effect-input-clear-border-radius);
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear)::before {
+    all: revert-layer;
+  }
+
+  use-select-panel-input:not(.appearance-native)::part(clear):hover::before {
+    background: var(--usewc-color-input-clear-background-hover);
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear):hover::before {
+    all: revert-layer;
+  }
+
+  use-select-panel-input:not(.appearance-native)::part(clear):active::before {
+    background: var(--usewc-color-input-clear-background-active);
+  }
+
+  use-theme-escape use-select-panel-input:not(.appearance-native)::part(clear):active::before {
     all: revert-layer;
   }
 
@@ -258,12 +291,26 @@
   use-select-panel-input:not(.appearance-native):state(clear-shown):not(:has(> button[slot="trigger"]))::part(clear) {
     margin-inline-start: 0;
     border-inline-start-width: 0;
+    padding-inline-start: var(--usewc-layout-input-padding-block);
     border-start-start-radius: 0;
     border-end-start-radius: 0;
   }
 
   use-theme-escape
     use-select-panel-input:not(.appearance-native):state(clear-shown):not(:has(> button[slot="trigger"]))::part(clear) {
+    all: revert-layer;
+  }
+
+  use-select-panel-input:not(.appearance-native):state(clear-shown):not(
+      :has(> button[slot="trigger"])
+    )::part(clear)::before {
+    inset-inline-start: 0;
+  }
+
+  use-theme-escape
+    use-select-panel-input:not(.appearance-native):state(clear-shown):not(
+      :has(> button[slot="trigger"])
+    )::part(clear)::before {
     all: revert-layer;
   }
 
