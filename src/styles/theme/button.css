@@ -66,6 +66,13 @@
 
     --usewc-local-button-padding-block: var(--usewc-layout-button-base-padding-block);
     --usewc-local-button-padding-inline: var(--usewc-layout-button-base-padding-inline);
+    /* How far the button's content sits in from its outer edge at each end. `layout.css`
+       pulls a clear button out by this much, so its label lines up with the content around it
+       rather than its invisible box. */
+    --usewc-local-button-inset-inline-start: calc(
+      var(--usewc-local-button-padding-inline) + var(--usewc-layout-button-border)
+    );
+    --usewc-local-button-inset-inline-end: var(--usewc-local-button-inset-inline-start);
     --usewc-local-button-gap: var(--usewc-layout-button-base-gap);
     --usewc-local-button-line-height: var(--usewc-layout-button-line-height);
     --usewc-local-button-font-size: var(--usewc-font-button-base-size);
@@ -128,6 +135,9 @@
       padding-inline-end: calc(
         var(--usewc-local-button-padding-inline) - var(--usewc-layout-dropdown-trigger-icon-size) / 4
       );
+      --usewc-local-button-inset-inline-end: calc(
+        var(--usewc-local-button-inset-inline-start) - var(--usewc-layout-dropdown-trigger-icon-size) / 4
+      );
 
       use-theme-escape & {
         all: revert-layer;
@@ -158,6 +168,10 @@
        button's natural height, is a real square by construction — and it keeps this button the
        same height as a text sibling in the same use-control-set, rather than shrinking to 1lh. */
       padding-inline: 0;
+      --usewc-local-button-inset-inline-start: calc(
+        var(--usewc-local-button-padding-block) + var(--usewc-layout-button-border)
+      );
+      --usewc-local-button-inset-inline-end: var(--usewc-local-button-inset-inline-start);
       --usewc-local-button-icon-only-size: calc(
         var(--usewc-local-button-line-height) +
           (var(--usewc-local-button-padding-block) + var(--usewc-layout-button-border)) * 2
