@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 
 const stack = "display: flex; flex-direction: column; gap: 1rem; align-items: start;";
+const toolbar = "display: flex; gap: 0.5rem; align-items: center;";
 
 const meta: Meta = {
   title: "Design System/use-control-set",
@@ -223,7 +224,7 @@ export const SegmentedVariants: Story = {
 };
 
 /**
- * An icon-only segment squares itself, and shrinks with `small`. A button needs its own `aria-label`, and a radio label takes its accessible name from an `aria-label` on its radio, since the label has no visible text.
+ * An icon-only segment squares itself. With `small` it's wider than it is tall, so neighboring segments stay far enough apart to tap. A button needs its own `aria-label`, and a radio label takes its accessible name from an `aria-label` on its radio, since the label has no visible text.
  */
 export const SegmentedIcons: Story = {
   name: "Segmented icons",
@@ -267,7 +268,7 @@ export const SegmentedIcons: Story = {
 };
 
 /**
- * Adding `small` to a segmented set shrinks every segment to a small button's padding, font size, and line height, and the track to a small button's radius. The class goes on the set rather than on each segment, since the track's radius has to match its segments.
+ * Adding `small` to a segmented set makes the track as tall as a small button, with a small button's radius, and gives every segment a small button's font size and inline padding. The class goes on the set rather than on each segment, since the track's radius has to match its segments.
  */
 export const SegmentedSmall: Story = {
   name: "Segmented small",
@@ -283,6 +284,32 @@ export const SegmentedSmall: Story = {
           Comfortable</label
         >
       </use-control-set>
+    </div>
+  `,
+};
+
+/**
+ * A segmented set is as tall as an input, select, or button, so they line up in a toolbar. With `small`, it matches a small button.
+ */
+export const SegmentedToolbar: Story = {
+  name: "Segmented in a toolbar",
+  render: () => html`
+    <div style=${stack}>
+      <div style=${toolbar}>
+        <input type="text" aria-label="Search" placeholder="Search" />
+        <use-control-set class="segmented" role="group" aria-label="View">
+          <button type="button" aria-pressed="true">Board</button>
+          <button type="button" aria-pressed="false">List</button>
+        </use-control-set>
+        <button type="button">Filter</button>
+      </div>
+      <div style=${toolbar}>
+        <use-control-set class="segmented small" role="group" aria-label="Small view">
+          <button type="button" aria-pressed="true">Board</button>
+          <button type="button" aria-pressed="false">List</button>
+        </use-control-set>
+        <button type="button" class="small">Filter</button>
+      </div>
     </div>
   `,
 };

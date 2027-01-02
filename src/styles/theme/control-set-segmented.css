@@ -13,8 +13,14 @@
    thumb with that button variant's own fill, border, and text, leaving the track and the
    unselected segments neutral.
 
+   The track, not the segment, is as tall as a button, so a set lines up with the inputs and
+   buttons beside it. Each segment gives up the track's padding and border from its own block
+   padding, and whatever that padding can't cover from its line height.
+
    An icon-only segment squares itself from the segmented sizes, so it shrinks with `.small`
    instead of keeping button.css's base square, detected the same way button.css detects one.
+   It never gets narrower than 24px, which keeps the centers of neighboring `.small` segments far
+   enough apart for WCAG 2.5.8 (target size), since the segments themselves are shorter than that.
 
    This lives in its own layer, imported after `control-set.css` and `form.css`, so plain
    selectors here win over the fused-strip rules (negative gap, squared touching corners, the
@@ -30,11 +36,28 @@
     border-radius: var(--usewc-effect-control-set-segmented-track-border-radius);
     box-shadow: none;
 
-    --usewc-local-control-set-segmented-padding-block: var(--usewc-layout-button-base-padding-block);
+    --usewc-local-control-set-segmented-track-inset: calc(
+      var(--usewc-layout-control-set-segmented-padding) + var(--usewc-layout-button-border)
+    );
+    --usewc-local-control-set-segmented-button-padding-block: var(--usewc-layout-button-base-padding-block);
+    --usewc-local-control-set-segmented-button-line-height: var(--usewc-layout-button-line-height);
+    --usewc-local-control-set-segmented-padding-block: max(
+      0px,
+      var(--usewc-local-control-set-segmented-button-padding-block) -
+        var(--usewc-local-control-set-segmented-track-inset)
+    );
+    --usewc-local-control-set-segmented-line-height: calc(
+      var(--usewc-local-control-set-segmented-button-line-height) -
+        max(
+          0px,
+          var(--usewc-local-control-set-segmented-track-inset) -
+            var(--usewc-local-control-set-segmented-button-padding-block)
+        ) *
+        2
+    );
     --usewc-local-control-set-segmented-padding-inline: var(--usewc-layout-button-base-padding-inline);
     --usewc-local-control-set-segmented-gap: var(--usewc-layout-button-base-gap);
     --usewc-local-control-set-segmented-font-size: var(--usewc-font-button-base-size);
-    --usewc-local-control-set-segmented-line-height: var(--usewc-layout-button-line-height);
     --usewc-local-control-set-segmented-thumb-radius: var(--usewc-effect-control-set-segmented-thumb-border-radius);
     --usewc-local-control-set-segmented-thumb-text: var(--usewc-color-control-set-segmented-thumb-text);
     --usewc-local-control-set-segmented-thumb-background: var(--usewc-color-control-set-segmented-thumb-background);
@@ -54,11 +77,11 @@
 
     &.small {
       border-radius: var(--usewc-effect-control-set-segmented-small-track-border-radius);
-      --usewc-local-control-set-segmented-padding-block: var(--usewc-layout-button-small-padding-block);
+      --usewc-local-control-set-segmented-button-padding-block: var(--usewc-layout-button-small-padding-block);
       --usewc-local-control-set-segmented-padding-inline: var(--usewc-layout-button-small-padding-inline);
       --usewc-local-control-set-segmented-gap: var(--usewc-layout-button-small-gap);
       --usewc-local-control-set-segmented-font-size: var(--usewc-font-button-small-size);
-      --usewc-local-control-set-segmented-line-height: var(--usewc-layout-button-small-line-height);
+      --usewc-local-control-set-segmented-button-line-height: var(--usewc-layout-button-small-line-height);
       --usewc-local-control-set-segmented-thumb-radius: var(
         --usewc-effect-control-set-segmented-small-thumb-border-radius
       );
@@ -109,7 +132,7 @@
           (var(--usewc-local-control-set-segmented-padding-block) + var(--usewc-layout-button-border)) * 2
       );
       padding-inline: 0;
-      inline-size: var(--usewc-local-control-set-segmented-icon-only-size);
+      inline-size: max(var(--usewc-local-control-set-segmented-icon-only-size), var(--usewc-space-24));
       block-size: var(--usewc-local-control-set-segmented-icon-only-size);
 
       use-theme-escape & {

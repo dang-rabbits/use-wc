@@ -455,7 +455,78 @@ describe("segmented control set", () => {
     );
   });
 
-  it("squares icon-only buttons and radio labels at both sizes", async () => {
+  it("is as tall as the inputs and buttons beside it", async () => {
+    render(html`
+      <use-control-set class="segmented" id="text-set">
+        <button type="button" aria-pressed="true">Board</button>
+        <a class="appearance-button" href="#">List</a>
+      </use-control-set>
+      <use-control-set class="segmented" id="radio-set">
+        <label class="appearance-button"
+          ><input type="radio" name="view" value="list" checked /> List</label
+        >
+      </use-control-set>
+      <use-control-set class="segmented" id="icon-set">
+        <button type="button" aria-label="List" aria-pressed="true">
+          <svg width="16" height="16"></svg>
+        </button>
+      </use-control-set>
+      <button type="button" id="lone-button">Board</button>
+      <input type="text" aria-label="Search" id="input" />
+      <select aria-label="Sort" id="select">
+        <option>Newest</option>
+      </select>
+    `);
+
+    const buttonHeight = element("lone-button").getBoundingClientRect().height;
+    for (const id of ["text-set", "radio-set", "icon-set", "input", "select"]) {
+      expect(element(id).getBoundingClientRect().height, id).toBe(buttonHeight);
+    }
+  });
+
+  it("is as tall as a small button with the small class", async () => {
+    render(html`
+      <use-control-set class="segmented small" id="text-set">
+        <button type="button" aria-pressed="true">Board</button>
+        <a class="appearance-button" href="#">List</a>
+      </use-control-set>
+      <use-control-set class="segmented small" id="radio-set">
+        <label class="appearance-button"
+          ><input type="radio" name="view" value="list" checked /> List</label
+        >
+      </use-control-set>
+      <use-control-set class="segmented small" id="icon-set">
+        <button type="button" aria-label="List" aria-pressed="true">
+          <svg width="16" height="16"></svg>
+        </button>
+      </use-control-set>
+      <button type="button" class="small" id="lone-small">Board</button>
+    `);
+
+    const smallHeight = element("lone-small").getBoundingClientRect().height;
+    for (const id of ["text-set", "radio-set", "icon-set"]) {
+      expect(element(id).getBoundingClientRect().height, id).toBe(smallHeight);
+    }
+  });
+
+  it("stays as tall as a button when the track's padding changes", async () => {
+    render(html`
+      <use-control-set
+        class="segmented"
+        id="set"
+        style="--usewc-layout-control-set-segmented-padding: 6px"
+      >
+        <button type="button" aria-pressed="true">Board</button>
+      </use-control-set>
+      <button type="button" id="lone-button">Board</button>
+    `);
+
+    expect(element("set").getBoundingClientRect().height).toBe(
+      element("lone-button").getBoundingClientRect().height,
+    );
+  });
+
+  it("squares icon-only segments, and keeps small ones at least 24px wide", async () => {
     render(html`
       <use-control-set class="segmented" id="base-set">
         <button type="button" aria-label="List" aria-pressed="true" id="base-button">
@@ -483,7 +554,7 @@ describe("segmented control set", () => {
       const textHeight = element(`${size}-text`).getBoundingClientRect().height;
       for (const kind of ["button", "label"]) {
         const box = element(`${size}-${kind}`).getBoundingClientRect();
-        expect(box.width).toBe(box.height);
+        expect(box.width).toBe(Math.max(box.height, 24));
         expect(box.height).toBe(textHeight);
       }
     }
