@@ -634,11 +634,29 @@
     & > header > button,
     & > header > section:last-child > button {
       &.clear:is([aria-label], [aria-labelledby]):last-child {
-        margin-inline-end: calc(-1 * (var(--usewc-local-button-padding-inline) + var(--usewc-layout-button-border)));
+        margin-inline-end: calc(-1 * var(--usewc-local-button-inset-inline-end));
       }
+    }
 
-      &.clear:is([aria-label], [aria-labelledby]):last-child:has(> use-caret:empty, > :is(svg, .icon):only-child) {
-        margin-inline-end: calc(-1 * (var(--usewc-local-button-padding-block) + var(--usewc-layout-button-border)));
+    /* A clear button at either end of a footer does the same, labelled or not, so its text lines
+       up with the body above. The pull stops at the page's own `gutter`, so the button never
+       leaves the page. Where the footer is aligned to the other end, the margin has nothing to
+       move and the button stays put. */
+    & > footer,
+    & > footer > section:first-child {
+      & > :is(button, .appearance-button).clear:first-child {
+        margin-inline-start: calc(
+          -1 * min(var(--usewc-local-button-inset-inline-start), var(--usewc-local-layout-children-gutter))
+        );
+      }
+    }
+
+    & > footer,
+    & > footer > section:last-child {
+      & > :is(button, .appearance-button).clear:last-child {
+        margin-inline-end: calc(
+          -1 * min(var(--usewc-local-button-inset-inline-end), var(--usewc-local-layout-children-gutter))
+        );
       }
     }
 

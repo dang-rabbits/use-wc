@@ -596,6 +596,106 @@ describe("use-layout", () => {
       expect(styleOf(document.getElementById("labelled")!, "margin-right")).toBe("0px");
     });
 
+    it("lines the text of clear buttons at the ends of its footer up with the body", async () => {
+      render(html`
+        <use-layout class="page" style="inline-size: 400px">
+          <main><div id="body">Body text</div></main>
+          <footer>
+            <section><button type="button" class="clear" id="first">Reset</button></section>
+            <section>
+              <button type="button" class="clear" id="middle">Back</button>
+              <button type="button" class="clear" id="last">
+                Options<use-caret id="caret"></use-caret>
+              </button>
+            </section>
+          </footer>
+        </use-layout>
+      `);
+      const body = document.getElementById("body")!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById("first")!);
+      const last = document.getElementById("last")!;
+
+      expect(range.getBoundingClientRect().left).toBeCloseTo(body.left, 0);
+      expect(styleOf(document.getElementById("middle")!, "margin-left")).toBe("0px");
+      expect(last.getBoundingClientRect().right - body.right).toBeCloseTo(
+        parseFloat(styleOf(last, "padding-right")) +
+          parseFloat(styleOf(last, "border-right-width")),
+        1,
+      );
+    });
+
+    it("lines up its footer's clear buttons in a right-to-left page", async () => {
+      render(html`
+        <use-layout class="page" dir="rtl" style="inline-size: 400px">
+          <main><div id="body">Body text</div></main>
+          <footer>
+            <button type="button" class="clear" id="first">Reset</button>
+            <button type="button" class="clear" id="last">Cancel</button>
+          </footer>
+        </use-layout>
+      `);
+      const body = document.getElementById("body")!.getBoundingClientRect();
+      const textRectOf = (id: string) => {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById(id)!);
+        return range.getBoundingClientRect();
+      };
+
+      expect(textRectOf("first").right).toBeCloseTo(body.right, 0);
+      expect(textRectOf("last").left).toBeCloseTo(body.left, 0);
+    });
+
+    it("pulls its footer's clear buttons by each one's own inset", async () => {
+      render(html`
+        <use-layout class="page">
+          <footer>
+            <button type="button" class="clear small" id="small">Reset</button>
+            <button type="button" class="clear" aria-label="Close" id="icon">
+              <span class="icon">&times;</span>
+            </button>
+          </footer>
+          <footer>
+            <a href="#" class="appearance-button clear" id="link">Back</a>
+            <button type="button" id="filled">Save</button>
+          </footer>
+        </use-layout>
+      `);
+
+      expect(styleOf(document.getElementById("small")!, "margin-left")).toBe("-12px");
+      expect(styleOf(document.getElementById("icon")!, "margin-right")).toBe("-6px");
+      expect(styleOf(document.getElementById("link")!, "margin-left")).toBe("-16px");
+      expect(styleOf(document.getElementById("filled")!, "margin-right")).toBe("0px");
+    });
+
+    it("leaves a leading clear button in an end-aligned footer where it is", async () => {
+      const page = (variant: string, prefix: string) => html`
+        <use-layout class="page" style="inline-size: 400px">
+          <footer class="actions" id="${prefix}-footer">
+            <button type="button" class=${variant} id="${prefix}-first">Cancel</button>
+            <button type="button" id="${prefix}-last">Save</button>
+          </footer>
+        </use-layout>
+      `;
+      render(html`${page("", "base")}${page("clear", "clear")}`);
+      const rectOf = (id: string) => document.getElementById(id)!.getBoundingClientRect();
+
+      expect(rectOf("clear-first").left).toBe(rectOf("base-first").left);
+      expect(rectOf("clear-last").left - rectOf("clear-first").right).toBe(
+        parseFloat(styleOf(document.getElementById("clear-footer")!, "column-gap")),
+      );
+    });
+
+    it("keeps its footer's clear buttons inside a page without a gutter", async () => {
+      render(html`
+        <use-layout class="page" gutter="none">
+          <footer><button type="button" class="clear" id="button">Reset</button></footer>
+        </use-layout>
+      `);
+
+      expect(styleOf(document.getElementById("button")!, "margin-left")).toBe("0px");
+    });
+
     it("splits its footer so status sits opposite the actions", async () => {
       render(html`
         <use-layout class="page">
